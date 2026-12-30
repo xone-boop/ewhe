@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets & Cloud Credentials (WAJIB DIBLOKIR)
+.env
+.env.*
+!.env.example
+*.json
+!outputs/metrics/*.json
+!configs/*.json
+credentials/
+secrets/
+*service-account*.json
+*earthengine*
+
+# Data Mentah & Raster Besar (JANGAN PUSH KE GIT)
+data/raw/*
+!data/raw/.gitkeep
+data/interim/*
+!data/interim/.gitkeep
+data/processed/*.parquet
+data/processed/*.csv
+data/processed/*.gpkg
+!data/processed/.gitkeep
+*.tif
+*.tiff
+*.nc
+*.nc4
+*.h5
+*.hdf
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.zip
+*.tar.gz
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

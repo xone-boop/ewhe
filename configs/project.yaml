@@ -1,0 +1,44 @@
+# configs/project.yaml — Single Source of Truth Parameter Eksperimen
+
+project:
+  name: "kalteng-peat-drought-multihorizon"
+  region: "Kalimantan Tengah"
+  random_seed: 42
+
+spatial:
+  equal_area_crs: "EPSG:6933"   # NSIDC EASE-Grid 2.0 Global (sejajar SMAP L4 9km)
+  display_crs: "EPSG:4326"      # Hanya untuk tampilan peta
+  grid_size_m: 9000             # ~9 km (sesuai SMAP L4); ubah ke 10000 jika fallback ERA5-Land
+  min_land_fraction: 0.70
+  min_peat_fraction: 0.20       # Verifikasi sensitivitas 0.15 / 0.20 / 0.30 di Fase 1
+  spatial_blocks_k: 5
+
+temporal:
+  start_month: "2015-04-01"     # Awal ketersediaan NASA SMAP L4
+  end_month: "2026-12-01"       # Trim otomatis ke bulan lengkap terakhir yang tersedia
+  horizons: [1, 2, 3, 4]        # Direct multi-step forecasting (bulan ke depan)
+
+target:
+  primary_source: "SMAP_L4"     # Fallback terdokumentasi: "ERA5_LAND"
+  column: "TBD_AFTER_PHASE2"    # Kunci ke "sm_rootzone" atau "sm_surface" setelah audit korelasi VIIRS
+  extreme_dry_percentile: 0.15  # Uji sensitivitas: [0.10, 0.15, 0.20]
+
+validation:
+  expanding_window_folds:
+    - name: "fold_2019_extreme_dry"
+      test_year: 2019
+    - name: "fold_2021_wet_lanina"
+      test_year: 2021
+    - name: "fold_2023_extreme_elnino"
+      test_year: 2023
+    - name: "fold_2025_holdout"
+      test_year: 2025
+  quantiles: [0.10, 0.50, 0.90]
+
+guardrails:
+  allow_synthetic_fallback: false
+  forbidden_feature_columns:
+    - "viirs_hotspot_count"
+    - "hotspot_count"
+    - "target_sm_anom"
+    - "target_sm_raw"

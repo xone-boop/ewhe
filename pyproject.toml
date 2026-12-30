@@ -1,0 +1,11 @@
+[project]
+name = "kalteng-peat-drought-multihorizon"
+version = "0.1.0"
+description = "Multi-horizon spatial-temporal modeling of peatland soil moisture drought anomalies in Central Kalimantan."
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

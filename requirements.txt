@@ -1,0 +1,28 @@
+# Core Data & Parquet
+numpy>=1.26,<3.0
+pandas>=2.2
+polars>=1.0
+pyarrow>=16.0
+pyyaml>=6.0
+scipy>=1.13
+requests>=2.31
+
+# Geospatial (CRS Equal-Area & Pemetaan)
+geopandas>=1.0
+shapely>=2.0
+pyproj>=3.6
+
+# Google Earth Engine
+earthengine-api>=1.0
+
+# Modeling & Interpretability
+scikit-learn>=1.5
+xgboost>=2.1
+shap>=0.46
+
+# Visualization (300 DPI Laporan/Jurnal)
+matplotlib>=3.9
+seaborn>=0.13
+
+# Testing & Quality Gates
+pytest>=8.2
