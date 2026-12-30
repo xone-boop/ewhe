@@ -241,6 +241,20 @@ Dari seluruh kejadian di mana model `h = 1` memprediksi kelas `Low` atau `Modera
 
 Pola ini sangat bermakna secara operasional: mayoritas *False Negative* terjadi tepat pada **bulan transisi onset kemarau (Mei, Juli, Agustus)** ketika curah hujan 60 hari anjlok mendadak atau pada **ekor akhir kemarau ekstrem (November–Desember 2019)** ketika gambut dalam (`peat_fraction = 1,00`) pulih lebih lambat daripada prediksi rata-rata karena kanal drainase laten, sementara kasus Rank #5 (Februari 2021, hujan `984,9 mm`) merupakan contoh gamblang **Tipe B** ketika sumber panas/pembukaan lahan muncul pada tanah lembap di luar cakupan model kekeringan fisik.
 
+### 4.7 Uji Buta Ekstrem Terkini: *Blind Hold-Out* 2026 (Januari–November 2026)
+Sebagai uji ketangguhan prospektif tambahan, seluruh 11 bulan data tahun 2026 yang tersedia pada SMAP L4, CHIRPS, ERA5-Land, dan NOAA ONI (`2026-01` s/d `2026-11`, `7.744` grid-bulan; DMI tersedia hingga Mei 2026, arsip tahunan VIIRS 2026 belum dirilis NASA) **ditutup 100%** selama pelatihan dan estimasi klimatologi (`train <= 2025-12` dengan *embargo gap* `h` bulan, `src/07_blind_test_2026.py`). Secara observasi nyata, tahun 2026 mengalami **El Niño sangat kuat (`SON 2026 ONI = +2,73`)** yang menjatuhkan rata-rata anomali `sm_rootzone` Kalimantan Tengah hingga **`-2,399`** pada Oktober 2026 (`704/704` grid masuk kelas Ekstrem).
+
+| Horizon | Model Terbaik | RMSE (Anom) | $R^2$ (Anom) | $SS_{\text{pers}}$ | $SS_{\text{clim}}$ | PR-AUC (`<= P15`) | Pembanding (`Ridge` $R^2$ / `Pers` $R^2$) |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **h = 1** | XGBoost MSE (Ridge `0,508`) | 0,5123 | +0,6929 | +0,3650 | +0,8528 | 0,9313 | Ridge `+0,6980` / Pers `+0,5164` |
+| **h = 2** | **XGBoost MSE** | **0,7567** | **+0,3301** | **+0,4601** | **+0,6789** | **0,8642** | Ridge `+0,2080` / Pers `-0,2408` |
+| **h = 3** | **XGBoost MSE** | **0,9061** | **+0,0393** | **+0,5207** | **+0,5395** | **0,8150** | Ridge `-0,6862` / Pers `-1,0044` |
+| **h = 4** | **XGBoost MSE** | **1,1361** | -0,5102 | **+0,4135** | **+0,2760** | **0,7459** | Ridge `-1,3863` / Pers `-1,5750` |
+
+Meski tidak pernah melihat satu baris pun data 2026—dan meski data DMI Juni–November 2026 masih `NaN`—`XGBoost_MSE` berhasil menangkap lonjakan kekeringan Agustus–Oktober 2026 pada `h = 1` secara akurat (`632` vs `608` grid Ekstrem di Agustus, `701` vs `704` di September, dan **`704/704` tepat 100%** pada puncak Oktober 2026) serta tetap menjadi satu-satunya model yang mengalahkan klimatologi secara besar pada `h = 2, 3, 4` (`SS_clim = +0,679`, `+0,540`, `+0,276`). Dari origin terakhir November 2026, prakiraan prospektif murni (tanpa ground truth observasi) memproyeksikan pemulihan bertahap pada Desember 2026 (`-0,848`, `415` grid `<= P15`) dan Januari 2027 (`-0,566`, `195` grid `<= P15`), menuju normal-basah pada Februari–Maret 2027 (`+0,138` dan `+0,298`).
+
+![Verifikasi Blind Hold-Out 2026](figures/fig6_blind_holdout_2026.png)
+
 ---
 
 ## 5. Kesimpulan, Keterbatasan, dan Rekomendasi

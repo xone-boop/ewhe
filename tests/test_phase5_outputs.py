@@ -98,3 +98,21 @@ def test_draft_report_numbers_sync_with_metrics() -> None:
     macro = [g for g in shap_grp["groups"] if g["feature_group"] == "Macro-Climate & Seasonality"][0]
     assert f"{macro['share_pct_h3']:.1f}".replace(".", ",") in text
     assert "[PERLU VERIFIKASI]" not in text
+
+
+def test_blind_holdout_2026_outputs_valid() -> None:
+    m_path = METRICS_DIR / "blind_test_2026_metrics.csv"
+    monthly_path = METRICS_DIR / "blind_test_2026_monthly.csv"
+    fig_path = FIGURES_DIR / "fig6_blind_holdout_2026.png"
+    assert m_path.is_file() and monthly_path.is_file() and fig_path.is_file()
+
+    bm = pd.read_csv(m_path)
+    for h in (1, 2, 3, 4):
+        row = bm.loc[(bm["horizon"] == h) & (bm["model"] == "XGBoost_MSE")].iloc[0]
+        assert row["ss_climatology"] > 0.0
+        assert row["ss_persistence"] > 0.0
+
+    with Image.open(fig_path) as img:
+        w, h_px = img.size
+        assert w >= 2400 and h_px >= 1200
+    assert fig_path.stat().st_size < 2 * 1024 * 1024
