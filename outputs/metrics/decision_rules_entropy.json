@@ -1,0 +1,683 @@
+{
+  "1": {
+    "horizon": 1,
+    "trained_on_fold": "fold_2025_holdout",
+    "n_train": 80256,
+    "splits": [
+      {
+        "node_id": 0,
+        "depth": 0,
+        "feature": "sm_anom_lag0",
+        "threshold": -0.36016538739204407,
+        "entropy_before": 1.0000000000000102,
+        "information_gain": 0.4581204832826167,
+        "n_samples": 80256
+      },
+      {
+        "node_id": 8,
+        "depth": 1,
+        "feature": "rain_anom_60d",
+        "threshold": -0.39306148886680603,
+        "entropy_before": 0.5448024252086892,
+        "information_gain": 0.16274439560810644,
+        "n_samples": 60864
+      },
+      {
+        "node_id": 1,
+        "depth": 1,
+        "feature": "vpd_kpa",
+        "threshold": 0.6439903974533081,
+        "entropy_before": 0.5389403594049819,
+        "information_gain": 0.15139748475394288,
+        "n_samples": 19392
+      },
+      {
+        "node_id": 9,
+        "depth": 2,
+        "feature": "dry_days_30d",
+        "threshold": 16.80733013153076,
+        "entropy_before": 0.9990835796146524,
+        "information_gain": 0.3154689983045089,
+        "n_samples": 6897
+      },
+      {
+        "node_id": 2,
+        "depth": 2,
+        "feature": "nb_rain_30d",
+        "threshold": 232.26544189453125,
+        "entropy_before": 0.9284030035150788,
+        "information_gain": 0.09917037452226451,
+        "n_samples": 10195
+      },
+      {
+        "node_id": 12,
+        "depth": 2,
+        "feature": "sm_anom_lag0",
+        "threshold": 0.2185339778661728,
+        "entropy_before": 0.2505532972341424,
+        "information_gain": 0.0349699260260731,
+        "n_samples": 53967
+      },
+      {
+        "node_id": 5,
+        "depth": 2,
+        "feature": "sm_anom_lag0",
+        "threshold": -0.8551506400108337,
+        "entropy_before": 0.1282763557618907,
+        "information_gain": 0.017118290611440837,
+        "n_samples": 9197
+      }
+    ],
+    "rules": [
+      {
+        "leaf_id": 6,
+        "depth": 3,
+        "n_samples": 6832,
+        "prob_extreme_dry": 0.9944925255704171,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "sm_anom_lag0 <= -0.360",
+          "vpd_kpa > 0.644",
+          "sm_anom_lag0 <= -0.855"
+        ],
+        "rule_text": "IF sm_anom_lag0 <= -0.360 AND vpd_kpa > 0.644 AND sm_anom_lag0 <= -0.855 THEN Extreme_Dry (<= P15) (P=0.994, n=6832)"
+      },
+      {
+        "leaf_id": 7,
+        "depth": 3,
+        "n_samples": 2365,
+        "prob_extreme_dry": 0.9388164493480448,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "sm_anom_lag0 <= -0.360",
+          "vpd_kpa > 0.644",
+          "sm_anom_lag0 > -0.855"
+        ],
+        "rule_text": "IF sm_anom_lag0 <= -0.360 AND vpd_kpa > 0.644 AND sm_anom_lag0 > -0.855 THEN Extreme_Dry (<= P15) (P=0.939, n=2365)"
+      },
+      {
+        "leaf_id": 3,
+        "depth": 3,
+        "n_samples": 4137,
+        "prob_extreme_dry": 0.8121248663907716,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "sm_anom_lag0 <= -0.360",
+          "vpd_kpa <= 0.644",
+          "nb_rain_30d <= 232.265"
+        ],
+        "rule_text": "IF sm_anom_lag0 <= -0.360 AND vpd_kpa <= 0.644 AND nb_rain_30d <= 232.265 THEN Extreme_Dry (<= P15) (P=0.812, n=4137)"
+      },
+      {
+        "leaf_id": 11,
+        "depth": 3,
+        "n_samples": 2273,
+        "prob_extreme_dry": 0.8045101325613271,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "sm_anom_lag0 > -0.360",
+          "rain_anom_60d <= -0.393",
+          "dry_days_30d > 16.807"
+        ],
+        "rule_text": "IF sm_anom_lag0 > -0.360 AND rain_anom_60d <= -0.393 AND dry_days_30d > 16.807 THEN Extreme_Dry (<= P15) (P=0.805, n=2273)"
+      },
+      {
+        "leaf_id": 4,
+        "depth": 3,
+        "n_samples": 6058,
+        "prob_extreme_dry": 0.4602294257466663,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "sm_anom_lag0 <= -0.360",
+          "vpd_kpa <= 0.644",
+          "nb_rain_30d > 232.265"
+        ],
+        "rule_text": "IF sm_anom_lag0 <= -0.360 AND vpd_kpa <= 0.644 AND nb_rain_30d > 232.265 THEN Not_Extreme_Dry (> P15) (P=0.460, n=6058)"
+      },
+      {
+        "leaf_id": 10,
+        "depth": 3,
+        "n_samples": 4624,
+        "prob_extreme_dry": 0.16568933250155987,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "sm_anom_lag0 > -0.360",
+          "rain_anom_60d <= -0.393",
+          "dry_days_30d <= 16.807"
+        ],
+        "rule_text": "IF sm_anom_lag0 > -0.360 AND rain_anom_60d <= -0.393 AND dry_days_30d <= 16.807 THEN Not_Extreme_Dry (> P15) (P=0.166, n=4624)"
+      },
+      {
+        "leaf_id": 13,
+        "depth": 3,
+        "n_samples": 26532,
+        "prob_extreme_dry": 0.080237706554547,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "sm_anom_lag0 > -0.360",
+          "rain_anom_60d > -0.393",
+          "sm_anom_lag0 <= 0.219"
+        ],
+        "rule_text": "IF sm_anom_lag0 > -0.360 AND rain_anom_60d > -0.393 AND sm_anom_lag0 <= 0.219 THEN Not_Extreme_Dry (> P15) (P=0.080, n=26532)"
+      },
+      {
+        "leaf_id": 14,
+        "depth": 3,
+        "n_samples": 27435,
+        "prob_extreme_dry": 0.002134678827867262,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "sm_anom_lag0 > -0.360",
+          "rain_anom_60d > -0.393",
+          "sm_anom_lag0 > 0.219"
+        ],
+        "rule_text": "IF sm_anom_lag0 > -0.360 AND rain_anom_60d > -0.393 AND sm_anom_lag0 > 0.219 THEN Not_Extreme_Dry (> P15) (P=0.002, n=27435)"
+      }
+    ]
+  },
+  "2": {
+    "horizon": 2,
+    "trained_on_fold": "fold_2025_holdout",
+    "n_train": 79552,
+    "splits": [
+      {
+        "node_id": 0,
+        "depth": 0,
+        "feature": "rain_30d",
+        "threshold": 189.6960220336914,
+        "entropy_before": 1.0000000000004792,
+        "information_gain": 0.2948912767309454,
+        "n_samples": 79552
+      },
+      {
+        "node_id": 1,
+        "depth": 1,
+        "feature": "oni",
+        "threshold": 0.19500000029802322,
+        "entropy_before": 0.6852384656639131,
+        "information_gain": 0.19201851103998302,
+        "n_samples": 21536
+      },
+      {
+        "node_id": 8,
+        "depth": 1,
+        "feature": "sm_anom_lag0",
+        "threshold": -0.003854517126455903,
+        "entropy_before": 0.7238169883979353,
+        "information_gain": 0.10684216077137432,
+        "n_samples": 58016
+      },
+      {
+        "node_id": 2,
+        "depth": 2,
+        "feature": "oni_lag2",
+        "threshold": -0.3400000035762787,
+        "entropy_before": 0.8953617790119597,
+        "information_gain": 0.4356258266237105,
+        "n_samples": 7954
+      },
+      {
+        "node_id": 9,
+        "depth": 2,
+        "feature": "dmi",
+        "threshold": 0.1185000017285347,
+        "entropy_before": 0.9682627722524986,
+        "information_gain": 0.14091937289315748,
+        "n_samples": 18177
+      },
+      {
+        "node_id": 5,
+        "depth": 2,
+        "feature": "dry_days_30d",
+        "threshold": 24.883346557617188,
+        "entropy_before": 0.41466001786949275,
+        "information_gain": 0.07382255421054529,
+        "n_samples": 13582
+      },
+      {
+        "node_id": 12,
+        "depth": 2,
+        "feature": "dmi",
+        "threshold": 0.476500004529953,
+        "entropy_before": 0.39488780127851425,
+        "information_gain": 0.03450223748203912,
+        "n_samples": 39839
+      }
+    ],
+    "rules": [
+      {
+        "leaf_id": 7,
+        "depth": 3,
+        "n_samples": 5725,
+        "prob_extreme_dry": 0.9905385599070836,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "rain_30d <= 189.696",
+          "oni > 0.195",
+          "dry_days_30d > 24.883"
+        ],
+        "rule_text": "IF rain_30d <= 189.696 AND oni > 0.195 AND dry_days_30d > 24.883 THEN Extreme_Dry (<= P15) (P=0.991, n=5725)"
+      },
+      {
+        "leaf_id": 6,
+        "depth": 3,
+        "n_samples": 7857,
+        "prob_extreme_dry": 0.8227615657960614,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "rain_30d <= 189.696",
+          "oni > 0.195",
+          "dry_days_30d <= 24.883"
+        ],
+        "rule_text": "IF rain_30d <= 189.696 AND oni > 0.195 AND dry_days_30d <= 24.883 THEN Extreme_Dry (<= P15) (P=0.823, n=7857)"
+      },
+      {
+        "leaf_id": 3,
+        "depth": 3,
+        "n_samples": 2371,
+        "prob_extreme_dry": 0.6514314070028686,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "rain_30d <= 189.696",
+          "oni <= 0.195",
+          "oni_lag2 <= -0.340"
+        ],
+        "rule_text": "IF rain_30d <= 189.696 AND oni <= 0.195 AND oni_lag2 <= -0.340 THEN Extreme_Dry (<= P15) (P=0.651, n=2371)"
+      },
+      {
+        "leaf_id": 11,
+        "depth": 3,
+        "n_samples": 12531,
+        "prob_extreme_dry": 0.4955676409008938,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "rain_30d > 189.696",
+          "sm_anom_lag0 <= -0.004",
+          "dmi > 0.119"
+        ],
+        "rule_text": "IF rain_30d > 189.696 AND sm_anom_lag0 <= -0.004 AND dmi > 0.119 THEN Not_Extreme_Dry (> P15) (P=0.496, n=12531)"
+      },
+      {
+        "leaf_id": 14,
+        "depth": 3,
+        "n_samples": 2424,
+        "prob_extreme_dry": 0.3311380353382359,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "rain_30d > 189.696",
+          "sm_anom_lag0 > -0.004",
+          "dmi > 0.477"
+        ],
+        "rule_text": "IF rain_30d > 189.696 AND sm_anom_lag0 > -0.004 AND dmi > 0.477 THEN Not_Extreme_Dry (> P15) (P=0.331, n=2424)"
+      },
+      {
+        "leaf_id": 13,
+        "depth": 3,
+        "n_samples": 37415,
+        "prob_extreme_dry": 0.056464150209076615,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "rain_30d > 189.696",
+          "sm_anom_lag0 > -0.004",
+          "dmi <= 0.477"
+        ],
+        "rule_text": "IF rain_30d > 189.696 AND sm_anom_lag0 > -0.004 AND dmi <= 0.477 THEN Not_Extreme_Dry (> P15) (P=0.056, n=37415)"
+      },
+      {
+        "leaf_id": 10,
+        "depth": 3,
+        "n_samples": 5646,
+        "prob_extreme_dry": 0.030750054690148364,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "rain_30d > 189.696",
+          "sm_anom_lag0 <= -0.004",
+          "dmi <= 0.119"
+        ],
+        "rule_text": "IF rain_30d > 189.696 AND sm_anom_lag0 <= -0.004 AND dmi <= 0.119 THEN Not_Extreme_Dry (> P15) (P=0.031, n=5646)"
+      },
+      {
+        "leaf_id": 4,
+        "depth": 3,
+        "n_samples": 5583,
+        "prob_extreme_dry": 0.0029834718948597025,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "rain_30d <= 189.696",
+          "oni <= 0.195",
+          "oni_lag2 > -0.340"
+        ],
+        "rule_text": "IF rain_30d <= 189.696 AND oni <= 0.195 AND oni_lag2 > -0.340 THEN Not_Extreme_Dry (> P15) (P=0.003, n=5583)"
+      }
+    ]
+  },
+  "3": {
+    "horizon": 3,
+    "trained_on_fold": "fold_2025_holdout",
+    "n_train": 78848,
+    "splits": [
+      {
+        "node_id": 0,
+        "depth": 0,
+        "feature": "dry_days_30d",
+        "threshold": 17.19295597076416,
+        "entropy_before": 0.9999999999994593,
+        "information_gain": 0.2165447392091483,
+        "n_samples": 78848
+      },
+      {
+        "node_id": 8,
+        "depth": 1,
+        "feature": "dmi",
+        "threshold": 0.04399999976158142,
+        "entropy_before": 0.7442697845346555,
+        "information_gain": 0.2300256174601204,
+        "n_samples": 21447
+      },
+      {
+        "node_id": 1,
+        "depth": 1,
+        "feature": "dmi",
+        "threshold": 0.11600000038743019,
+        "entropy_before": 0.8169194995089899,
+        "information_gain": 0.09451985873588853,
+        "n_samples": 57401
+      },
+      {
+        "node_id": 5,
+        "depth": 2,
+        "feature": "oni_lag2",
+        "threshold": 1.1149999499320984,
+        "entropy_before": 0.9595094863328604,
+        "information_gain": 0.13948302321878148,
+        "n_samples": 28530
+      },
+      {
+        "node_id": 2,
+        "depth": 2,
+        "feature": "oni_lag2",
+        "threshold": -0.6899999976158142,
+        "entropy_before": 0.4020212632865282,
+        "information_gain": 0.08706453856928287,
+        "n_samples": 28871
+      },
+      {
+        "node_id": 10,
+        "depth": 2,
+        "feature": "month_cos",
+        "threshold": -0.2500000000000001,
+        "entropy_before": 0.5654516042128072,
+        "information_gain": 0.07896838391157268,
+        "n_samples": 15824
+      }
+    ],
+    "rules": [
+      {
+        "leaf_id": 11,
+        "depth": 3,
+        "n_samples": 10873,
+        "prob_extreme_dry": 0.92479644810279,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "dry_days_30d > 17.193",
+          "dmi > 0.044",
+          "month_cos <= -0.250"
+        ],
+        "rule_text": "IF dry_days_30d > 17.193 AND dmi > 0.044 AND month_cos <= -0.250 THEN Extreme_Dry (<= P15) (P=0.925, n=10873)"
+      },
+      {
+        "leaf_id": 12,
+        "depth": 3,
+        "n_samples": 4951,
+        "prob_extreme_dry": 0.587350877395822,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "dry_days_30d > 17.193",
+          "dmi > 0.044",
+          "month_cos > -0.250"
+        ],
+        "rule_text": "IF dry_days_30d > 17.193 AND dmi > 0.044 AND month_cos > -0.250 THEN Extreme_Dry (<= P15) (P=0.587, n=4951)"
+      },
+      {
+        "leaf_id": 6,
+        "depth": 3,
+        "n_samples": 20116,
+        "prob_extreme_dry": 0.4757733945863727,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dry_days_30d <= 17.193",
+          "dmi > 0.116",
+          "oni_lag2 <= 1.115"
+        ],
+        "rule_text": "IF dry_days_30d <= 17.193 AND dmi > 0.116 AND oni_lag2 <= 1.115 THEN Not_Extreme_Dry (> P15) (P=0.476, n=20116)"
+      },
+      {
+        "leaf_id": 3,
+        "depth": 3,
+        "n_samples": 11353,
+        "prob_extreme_dry": 0.1799563801909951,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dry_days_30d <= 17.193",
+          "dmi <= 0.116",
+          "oni_lag2 <= -0.690"
+        ],
+        "rule_text": "IF dry_days_30d <= 17.193 AND dmi <= 0.116 AND oni_lag2 <= -0.690 THEN Not_Extreme_Dry (> P15) (P=0.180, n=11353)"
+      },
+      {
+        "leaf_id": 7,
+        "depth": 3,
+        "n_samples": 8414,
+        "prob_extreme_dry": 0.01724101130376011,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dry_days_30d <= 17.193",
+          "dmi > 0.116",
+          "oni_lag2 > 1.115"
+        ],
+        "rule_text": "IF dry_days_30d <= 17.193 AND dmi > 0.116 AND oni_lag2 > 1.115 THEN Not_Extreme_Dry (> P15) (P=0.017, n=8414)"
+      },
+      {
+        "leaf_id": 4,
+        "depth": 3,
+        "n_samples": 17518,
+        "prob_extreme_dry": 0.00401912228163203,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dry_days_30d <= 17.193",
+          "dmi <= 0.116",
+          "oni_lag2 > -0.690"
+        ],
+        "rule_text": "IF dry_days_30d <= 17.193 AND dmi <= 0.116 AND oni_lag2 > -0.690 THEN Not_Extreme_Dry (> P15) (P=0.004, n=17518)"
+      },
+      {
+        "leaf_id": 9,
+        "depth": 2,
+        "n_samples": 5623,
+        "prob_extreme_dry": 0.0,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dry_days_30d > 17.193",
+          "dmi <= 0.044"
+        ],
+        "rule_text": "IF dry_days_30d > 17.193 AND dmi <= 0.044 THEN Not_Extreme_Dry (> P15) (P=0.000, n=5623)"
+      }
+    ]
+  },
+  "4": {
+    "horizon": 4,
+    "trained_on_fold": "fold_2025_holdout",
+    "n_train": 78144,
+    "splits": [
+      {
+        "node_id": 0,
+        "depth": 0,
+        "feature": "dmi",
+        "threshold": 0.12150000035762787,
+        "entropy_before": 1.0000000000005071,
+        "information_gain": 0.15911503178633868,
+        "n_samples": 78144
+      },
+      {
+        "node_id": 8,
+        "depth": 1,
+        "feature": "oni_lag2",
+        "threshold": 1.1149999499320984,
+        "entropy_before": 0.9329806024618663,
+        "information_gain": 0.15402986850100675,
+        "n_samples": 42240
+      },
+      {
+        "node_id": 1,
+        "depth": 1,
+        "feature": "oni_lag2",
+        "threshold": -0.3449999988079071,
+        "entropy_before": 0.633637669969398,
+        "information_gain": 0.08652311734464735,
+        "n_samples": 35904
+      },
+      {
+        "node_id": 9,
+        "depth": 2,
+        "feature": "oni_lag2",
+        "threshold": 0.6850000023841858,
+        "entropy_before": 0.8466115875785082,
+        "information_gain": 0.14824668095538496,
+        "n_samples": 32384
+      },
+      {
+        "node_id": 12,
+        "depth": 2,
+        "feature": "vpd_kpa",
+        "threshold": 1.4010765552520752,
+        "entropy_before": 0.2255360494795399,
+        "information_gain": 0.11632390001143406,
+        "n_samples": 9856
+      },
+      {
+        "node_id": 2,
+        "depth": 2,
+        "feature": "dmi_lag2",
+        "threshold": 0.014499999582767487,
+        "entropy_before": 0.7990018815600093,
+        "information_gain": 0.10986385848889957,
+        "n_samples": 21120
+      },
+      {
+        "node_id": 5,
+        "depth": 2,
+        "feature": "vpd_kpa",
+        "threshold": 0.7998130321502686,
+        "entropy_before": 0.10013785763917943,
+        "information_gain": 0.017612266371777707,
+        "n_samples": 14784
+      }
+    ],
+    "rules": [
+      {
+        "leaf_id": 11,
+        "depth": 3,
+        "n_samples": 9152,
+        "prob_extreme_dry": 0.923341204328654,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "dmi > 0.122",
+          "oni_lag2 <= 1.115",
+          "oni_lag2 > 0.685"
+        ],
+        "rule_text": "IF dmi > 0.122 AND oni_lag2 <= 1.115 AND oni_lag2 > 0.685 THEN Extreme_Dry (<= P15) (P=0.923, n=9152)"
+      },
+      {
+        "leaf_id": 10,
+        "depth": 3,
+        "n_samples": 23232,
+        "prob_extreme_dry": 0.5359135055092702,
+        "prediction": "Extreme_Dry (<= P15)",
+        "conditions": [
+          "dmi > 0.122",
+          "oni_lag2 <= 1.115",
+          "oni_lag2 <= 0.685"
+        ],
+        "rule_text": "IF dmi > 0.122 AND oni_lag2 <= 1.115 AND oni_lag2 <= 0.685 THEN Extreme_Dry (<= P15) (P=0.536, n=23232)"
+      },
+      {
+        "leaf_id": 14,
+        "depth": 3,
+        "n_samples": 390,
+        "prob_extreme_dry": 0.48550785434378696,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi > 0.122",
+          "oni_lag2 > 1.115",
+          "vpd_kpa > 1.401"
+        ],
+        "rule_text": "IF dmi > 0.122 AND oni_lag2 > 1.115 AND vpd_kpa > 1.401 THEN Not_Extreme_Dry (> P15) (P=0.486, n=390)"
+      },
+      {
+        "leaf_id": 4,
+        "depth": 3,
+        "n_samples": 5632,
+        "prob_extreme_dry": 0.47259736070791347,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi <= 0.122",
+          "oni_lag2 <= -0.345",
+          "dmi_lag2 > 0.014"
+        ],
+        "rule_text": "IF dmi <= 0.122 AND oni_lag2 <= -0.345 AND dmi_lag2 > 0.014 THEN Not_Extreme_Dry (> P15) (P=0.473, n=5632)"
+      },
+      {
+        "leaf_id": 7,
+        "depth": 3,
+        "n_samples": 390,
+        "prob_extreme_dry": 0.18933420229844933,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi <= 0.122",
+          "oni_lag2 > -0.345",
+          "vpd_kpa > 0.800"
+        ],
+        "rule_text": "IF dmi <= 0.122 AND oni_lag2 > -0.345 AND vpd_kpa > 0.800 THEN Not_Extreme_Dry (> P15) (P=0.189, n=390)"
+      },
+      {
+        "leaf_id": 3,
+        "depth": 3,
+        "n_samples": 15488,
+        "prob_extreme_dry": 0.11719692479429418,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi <= 0.122",
+          "oni_lag2 <= -0.345",
+          "dmi_lag2 <= 0.014"
+        ],
+        "rule_text": "IF dmi <= 0.122 AND oni_lag2 <= -0.345 AND dmi_lag2 <= 0.014 THEN Not_Extreme_Dry (> P15) (P=0.117, n=15488)"
+      },
+      {
+        "leaf_id": 6,
+        "depth": 3,
+        "n_samples": 14394,
+        "prob_extreme_dry": 0.0073623830797948046,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi <= 0.122",
+          "oni_lag2 > -0.345",
+          "vpd_kpa <= 0.800"
+        ],
+        "rule_text": "IF dmi <= 0.122 AND oni_lag2 > -0.345 AND vpd_kpa <= 0.800 THEN Not_Extreme_Dry (> P15) (P=0.007, n=14394)"
+      },
+      {
+        "leaf_id": 13,
+        "depth": 3,
+        "n_samples": 9466,
+        "prob_extreme_dry": 0.005277637922866235,
+        "prediction": "Not_Extreme_Dry (> P15)",
+        "conditions": [
+          "dmi > 0.122",
+          "oni_lag2 > 1.115",
+          "vpd_kpa <= 1.401"
+        ],
+        "rule_text": "IF dmi > 0.122 AND oni_lag2 > 1.115 AND vpd_kpa <= 1.401 THEN Not_Extreme_Dry (> P15) (P=0.005, n=9466)"
+      }
+    ]
+  }
+}

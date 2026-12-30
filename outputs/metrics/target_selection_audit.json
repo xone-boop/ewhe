@@ -1,0 +1,65 @@
+{
+  "panel_rows": 90816,
+  "n_grids": 704,
+  "n_months": 129,
+  "start_month": "2015-04-01",
+  "end_month": "2025-12-01",
+  "dropped_grids_gt_10pct_missing": [],
+  "cleaning_counts": {
+    "invalid_sm_rootzone": 0,
+    "invalid_sm_surface": 0,
+    "invalid_rain_30d": 0,
+    "invalid_dry_days_30d": 0,
+    "clipped_negative_vpd": 0
+  },
+  "viirs_aggregation_stats": {
+    "raw_bbox_detections": 598669,
+    "nominal_high_detections": 574476,
+    "matched_peat_grid_detections": 291881,
+    "matched_grid_months": 8630
+  },
+  "annual_peat_grid_viirs_hotspots": {
+    "2015": 172091,
+    "2016": 1337,
+    "2017": 838,
+    "2018": 12031,
+    "2019": 77344,
+    "2020": 427,
+    "2021": 480,
+    "2022": 285,
+    "2023": 25377,
+    "2024": 1030,
+    "2025": 505
+  },
+  "hydrological_sanity_checks": {
+    "pearson_rain60_sm_rootzone": 0.10330802827935778,
+    "pearson_rain60_sm_surface": 0.366785059649885,
+    "pearson_vpd_sm_rootzone": -0.1329925735709728,
+    "pearson_vpd_sm_surface": -0.3660669173215917
+  },
+  "target_comparison_2019_2023": {
+    "sm_rootzone": {
+      "pearson_anom_vs_viirs_2019_2023": -0.053452906075105035,
+      "pearson_anom_vs_log1p_viirs_2019_2023": -0.10620376245883739,
+      "spearman_anom_vs_viirs_2019_2023": -0.13127257524174027,
+      "pearson_anom_vs_log1p_viirs_dry_2019_2023": -0.09753329230950361,
+      "spearman_anom_vs_viirs_dry_2019_2023": -0.0926635548700667,
+      "obs_viirs_capture_at_20pct_2019_2023": 0.19437116071689334,
+      "obs_viirs_lift_at_20pct_2019_2023": 0.9718558035844667,
+      "obs_viirs_capture_at_20pct_dry_2019_2023": 0.20325280477894225,
+      "obs_viirs_lift_at_20pct_dry_2019_2023": 1.0162640238947112
+    },
+    "sm_surface": {
+      "pearson_anom_vs_viirs_2019_2023": -0.04575680632679611,
+      "pearson_anom_vs_log1p_viirs_2019_2023": -0.0973517621766473,
+      "spearman_anom_vs_viirs_2019_2023": -0.11183480183137538,
+      "pearson_anom_vs_log1p_viirs_dry_2019_2023": -0.09317725755840524,
+      "spearman_anom_vs_viirs_dry_2019_2023": -0.08324139436521416,
+      "obs_viirs_capture_at_20pct_2019_2023": 0.15767953972410706,
+      "obs_viirs_lift_at_20pct_2019_2023": 0.7883976986205352,
+      "obs_viirs_capture_at_20pct_dry_2019_2023": 0.16393840568238188,
+      "obs_viirs_lift_at_20pct_dry_2019_2023": 0.8196920284119094
+    }
+  },
+  "recommended_primary_target": "sm_rootzone"
+}

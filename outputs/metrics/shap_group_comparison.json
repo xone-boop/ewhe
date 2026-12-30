@@ -1,0 +1,64 @@
+{
+  "evaluation_fold": "fold_2023_extreme_elnino",
+  "sample_size": 4000,
+  "total_mean_abs_shap_h1": 1.0524481534957886,
+  "total_mean_abs_shap_h3": 1.0051885843276978,
+  "groups": [
+    {
+      "feature_group": "Local Hydrological Memory",
+      "mean_abs_shap_h1": 0.41403207438997924,
+      "share_pct_h1": 39.3399022094095,
+      "mean_abs_shap_h3": 0.1138877859339118,
+      "share_pct_h3": 11.329991974598835,
+      "delta_share_pct_h3_minus_h1": -28.00991023481067
+    },
+    {
+      "feature_group": "Water Supply (CHIRPS)",
+      "mean_abs_shap_h1": 0.23798707965761423,
+      "share_pct_h1": 22.612712927199464,
+      "mean_abs_shap_h3": 0.20242941658943892,
+      "share_pct_h3": 20.13845160456435,
+      "delta_share_pct_h3_minus_h1": -2.4742613226351153
+    },
+    {
+      "feature_group": "Macro-Climate & Seasonality",
+      "mean_abs_shap_h1": 0.23657077457755804,
+      "share_pct_h1": 22.478140494785396,
+      "mean_abs_shap_h3": 0.6042686067521572,
+      "share_pct_h3": 60.11494919197788,
+      "delta_share_pct_h3_minus_h1": 37.63680869719248
+    },
+    {
+      "feature_group": "Spatial Neighbor Context",
+      "mean_abs_shap_h1": 0.07202969491481781,
+      "share_pct_h1": 6.844013614881224,
+      "mean_abs_shap_h3": 0.05493286810815334,
+      "share_pct_h3": 5.4649315526095235,
+      "delta_share_pct_h3_minus_h1": -1.3790820622717002
+    },
+    {
+      "feature_group": "Atmospheric Demand (ERA5-Land)",
+      "mean_abs_shap_h1": 0.060915744630619884,
+      "share_pct_h1": 5.788004323850394,
+      "mean_abs_shap_h3": 0.02341489214450121,
+      "share_pct_h3": 2.329402911013145,
+      "delta_share_pct_h3_minus_h1": -3.4586014128372495
+    },
+    {
+      "feature_group": "Physical Interactions",
+      "mean_abs_shap_h1": 0.02968526049517095,
+      "share_pct_h1": 2.8205912468532577,
+      "mean_abs_shap_h3": 0.00515740760602057,
+      "share_pct_h3": 0.5130786089726644,
+      "delta_share_pct_h3_minus_h1": -2.3075126378805932
+    },
+    {
+      "feature_group": "Peatland Physical Properties",
+      "mean_abs_shap_h1": 0.0012274752516532317,
+      "share_pct_h1": 0.11663047225424616,
+      "mean_abs_shap_h3": 0.0010975244222208858,
+      "share_pct_h3": 0.1091859218591251,
+      "delta_share_pct_h3_minus_h1": -0.007444550395121069
+    }
+  ]
+}

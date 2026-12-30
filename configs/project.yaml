@@ -20,7 +20,7 @@ temporal:
 
 target:
   primary_source: "SMAP_L4"     # Fallback terdokumentasi: "ERA5_LAND"
-  column: "TBD_AFTER_PHASE2"    # Kunci ke "sm_rootzone" atau "sm_surface" setelah audit korelasi VIIRS
+  column: "sm_rootzone"         # Terkunci di Fase 2 (audit empiris VIIRS 2019 & 2023)
   extreme_dry_percentile: 0.15  # Uji sensitivitas: [0.10, 0.15, 0.20]
 
 validation:
@@ -39,6 +39,14 @@ guardrails:
   allow_synthetic_fallback: false
   forbidden_feature_columns:
     - "viirs_hotspot_count"
+    - "viirs_frp_sum"
     - "hotspot_count"
     - "target_sm_anom"
     - "target_sm_raw"
+    - "target_viirs_hotspot_count"
+    - "centroid_lat"
+    - "centroid_lon"
+    - "centroid_x_m"
+    - "centroid_y_m"
+    - "grid_id"
+    - "spatial_block_id"

@@ -33,6 +33,7 @@ data/processed/*.parquet
 data/processed/*.csv
 data/processed/*.gpkg
 !data/processed/.gitkeep
+outputs/metrics/*.parquet
 *.tif
 *.tiff
 *.nc

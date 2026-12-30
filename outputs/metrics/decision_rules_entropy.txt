@@ -1,0 +1,76 @@
+SURROGATE DECISION TREE RULES (criterion=entropy, max_depth=3, weighted Information Gain)
+Target binary class: Extreme Dry (sm_rootzone_anom(t+h) <= historical grid P15)
+
+=== HORIZON h = 1 month(s) (trained on fold_2025_holdout, n=80,256) ===
+Top Information Gain Splits:
+  [depth=0] sm_anom_lag0 <= -0.360 | Entropy=1.0000 | InfoGain=0.4581 | n=80,256
+  [depth=1] rain_anom_60d <= -0.393 | Entropy=0.5448 | InfoGain=0.1627 | n=60,864
+  [depth=1] vpd_kpa <= 0.644 | Entropy=0.5389 | InfoGain=0.1514 | n=19,392
+  [depth=2] dry_days_30d <= 16.807 | Entropy=0.9991 | InfoGain=0.3155 | n=6,897
+  [depth=2] nb_rain_30d <= 232.265 | Entropy=0.9284 | InfoGain=0.0992 | n=10,195
+  [depth=2] sm_anom_lag0 <= 0.219 | Entropy=0.2506 | InfoGain=0.0350 | n=53,967
+  [depth=2] sm_anom_lag0 <= -0.855 | Entropy=0.1283 | InfoGain=0.0171 | n=9,197
+Extracted IF-THEN Decision Rules:
+  Rule 1: IF sm_anom_lag0 <= -0.360 AND vpd_kpa > 0.644 AND sm_anom_lag0 <= -0.855 THEN Extreme_Dry (<= P15) (P=0.994, n=6832)
+  Rule 2: IF sm_anom_lag0 <= -0.360 AND vpd_kpa > 0.644 AND sm_anom_lag0 > -0.855 THEN Extreme_Dry (<= P15) (P=0.939, n=2365)
+  Rule 3: IF sm_anom_lag0 <= -0.360 AND vpd_kpa <= 0.644 AND nb_rain_30d <= 232.265 THEN Extreme_Dry (<= P15) (P=0.812, n=4137)
+  Rule 4: IF sm_anom_lag0 > -0.360 AND rain_anom_60d <= -0.393 AND dry_days_30d > 16.807 THEN Extreme_Dry (<= P15) (P=0.805, n=2273)
+  Rule 5: IF sm_anom_lag0 <= -0.360 AND vpd_kpa <= 0.644 AND nb_rain_30d > 232.265 THEN Not_Extreme_Dry (> P15) (P=0.460, n=6058)
+  Rule 6: IF sm_anom_lag0 > -0.360 AND rain_anom_60d <= -0.393 AND dry_days_30d <= 16.807 THEN Not_Extreme_Dry (> P15) (P=0.166, n=4624)
+  Rule 7: IF sm_anom_lag0 > -0.360 AND rain_anom_60d > -0.393 AND sm_anom_lag0 <= 0.219 THEN Not_Extreme_Dry (> P15) (P=0.080, n=26532)
+  Rule 8: IF sm_anom_lag0 > -0.360 AND rain_anom_60d > -0.393 AND sm_anom_lag0 > 0.219 THEN Not_Extreme_Dry (> P15) (P=0.002, n=27435)
+
+=== HORIZON h = 2 month(s) (trained on fold_2025_holdout, n=79,552) ===
+Top Information Gain Splits:
+  [depth=0] rain_30d <= 189.696 | Entropy=1.0000 | InfoGain=0.2949 | n=79,552
+  [depth=1] oni <= 0.195 | Entropy=0.6852 | InfoGain=0.1920 | n=21,536
+  [depth=1] sm_anom_lag0 <= -0.004 | Entropy=0.7238 | InfoGain=0.1068 | n=58,016
+  [depth=2] oni_lag2 <= -0.340 | Entropy=0.8954 | InfoGain=0.4356 | n=7,954
+  [depth=2] dmi <= 0.119 | Entropy=0.9683 | InfoGain=0.1409 | n=18,177
+  [depth=2] dry_days_30d <= 24.883 | Entropy=0.4147 | InfoGain=0.0738 | n=13,582
+  [depth=2] dmi <= 0.477 | Entropy=0.3949 | InfoGain=0.0345 | n=39,839
+Extracted IF-THEN Decision Rules:
+  Rule 1: IF rain_30d <= 189.696 AND oni > 0.195 AND dry_days_30d > 24.883 THEN Extreme_Dry (<= P15) (P=0.991, n=5725)
+  Rule 2: IF rain_30d <= 189.696 AND oni > 0.195 AND dry_days_30d <= 24.883 THEN Extreme_Dry (<= P15) (P=0.823, n=7857)
+  Rule 3: IF rain_30d <= 189.696 AND oni <= 0.195 AND oni_lag2 <= -0.340 THEN Extreme_Dry (<= P15) (P=0.651, n=2371)
+  Rule 4: IF rain_30d > 189.696 AND sm_anom_lag0 <= -0.004 AND dmi > 0.119 THEN Not_Extreme_Dry (> P15) (P=0.496, n=12531)
+  Rule 5: IF rain_30d > 189.696 AND sm_anom_lag0 > -0.004 AND dmi > 0.477 THEN Not_Extreme_Dry (> P15) (P=0.331, n=2424)
+  Rule 6: IF rain_30d > 189.696 AND sm_anom_lag0 > -0.004 AND dmi <= 0.477 THEN Not_Extreme_Dry (> P15) (P=0.056, n=37415)
+  Rule 7: IF rain_30d > 189.696 AND sm_anom_lag0 <= -0.004 AND dmi <= 0.119 THEN Not_Extreme_Dry (> P15) (P=0.031, n=5646)
+  Rule 8: IF rain_30d <= 189.696 AND oni <= 0.195 AND oni_lag2 > -0.340 THEN Not_Extreme_Dry (> P15) (P=0.003, n=5583)
+
+=== HORIZON h = 3 month(s) (trained on fold_2025_holdout, n=78,848) ===
+Top Information Gain Splits:
+  [depth=0] dry_days_30d <= 17.193 | Entropy=1.0000 | InfoGain=0.2165 | n=78,848
+  [depth=1] dmi <= 0.044 | Entropy=0.7443 | InfoGain=0.2300 | n=21,447
+  [depth=1] dmi <= 0.116 | Entropy=0.8169 | InfoGain=0.0945 | n=57,401
+  [depth=2] oni_lag2 <= 1.115 | Entropy=0.9595 | InfoGain=0.1395 | n=28,530
+  [depth=2] oni_lag2 <= -0.690 | Entropy=0.4020 | InfoGain=0.0871 | n=28,871
+  [depth=2] month_cos <= -0.250 | Entropy=0.5655 | InfoGain=0.0790 | n=15,824
+Extracted IF-THEN Decision Rules:
+  Rule 1: IF dry_days_30d > 17.193 AND dmi > 0.044 AND month_cos <= -0.250 THEN Extreme_Dry (<= P15) (P=0.925, n=10873)
+  Rule 2: IF dry_days_30d > 17.193 AND dmi > 0.044 AND month_cos > -0.250 THEN Extreme_Dry (<= P15) (P=0.587, n=4951)
+  Rule 3: IF dry_days_30d <= 17.193 AND dmi > 0.116 AND oni_lag2 <= 1.115 THEN Not_Extreme_Dry (> P15) (P=0.476, n=20116)
+  Rule 4: IF dry_days_30d <= 17.193 AND dmi <= 0.116 AND oni_lag2 <= -0.690 THEN Not_Extreme_Dry (> P15) (P=0.180, n=11353)
+  Rule 5: IF dry_days_30d <= 17.193 AND dmi > 0.116 AND oni_lag2 > 1.115 THEN Not_Extreme_Dry (> P15) (P=0.017, n=8414)
+  Rule 6: IF dry_days_30d <= 17.193 AND dmi <= 0.116 AND oni_lag2 > -0.690 THEN Not_Extreme_Dry (> P15) (P=0.004, n=17518)
+  Rule 7: IF dry_days_30d > 17.193 AND dmi <= 0.044 THEN Not_Extreme_Dry (> P15) (P=0.000, n=5623)
+
+=== HORIZON h = 4 month(s) (trained on fold_2025_holdout, n=78,144) ===
+Top Information Gain Splits:
+  [depth=0] dmi <= 0.122 | Entropy=1.0000 | InfoGain=0.1591 | n=78,144
+  [depth=1] oni_lag2 <= 1.115 | Entropy=0.9330 | InfoGain=0.1540 | n=42,240
+  [depth=1] oni_lag2 <= -0.345 | Entropy=0.6336 | InfoGain=0.0865 | n=35,904
+  [depth=2] oni_lag2 <= 0.685 | Entropy=0.8466 | InfoGain=0.1482 | n=32,384
+  [depth=2] vpd_kpa <= 1.401 | Entropy=0.2255 | InfoGain=0.1163 | n=9,856
+  [depth=2] dmi_lag2 <= 0.014 | Entropy=0.7990 | InfoGain=0.1099 | n=21,120
+  [depth=2] vpd_kpa <= 0.800 | Entropy=0.1001 | InfoGain=0.0176 | n=14,784
+Extracted IF-THEN Decision Rules:
+  Rule 1: IF dmi > 0.122 AND oni_lag2 <= 1.115 AND oni_lag2 > 0.685 THEN Extreme_Dry (<= P15) (P=0.923, n=9152)
+  Rule 2: IF dmi > 0.122 AND oni_lag2 <= 1.115 AND oni_lag2 <= 0.685 THEN Extreme_Dry (<= P15) (P=0.536, n=23232)
+  Rule 3: IF dmi > 0.122 AND oni_lag2 > 1.115 AND vpd_kpa > 1.401 THEN Not_Extreme_Dry (> P15) (P=0.486, n=390)
+  Rule 4: IF dmi <= 0.122 AND oni_lag2 <= -0.345 AND dmi_lag2 > 0.014 THEN Not_Extreme_Dry (> P15) (P=0.473, n=5632)
+  Rule 5: IF dmi <= 0.122 AND oni_lag2 > -0.345 AND vpd_kpa > 0.800 THEN Not_Extreme_Dry (> P15) (P=0.189, n=390)
+  Rule 6: IF dmi <= 0.122 AND oni_lag2 <= -0.345 AND dmi_lag2 <= 0.014 THEN Not_Extreme_Dry (> P15) (P=0.117, n=15488)
+  Rule 7: IF dmi <= 0.122 AND oni_lag2 > -0.345 AND vpd_kpa <= 0.800 THEN Not_Extreme_Dry (> P15) (P=0.007, n=14394)
+  Rule 8: IF dmi > 0.122 AND oni_lag2 > 1.115 AND vpd_kpa <= 1.401 THEN Not_Extreme_Dry (> P15) (P=0.005, n=9466)
