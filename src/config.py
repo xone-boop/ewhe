@@ -77,3 +77,10 @@ def get_gee_project_id() -> str | None:
     load_env_file()
     value = os.environ.get("GEE_PROJECT_ID", "").strip()
     return value or None
+
+
+def crs_to_gee_wkt(crs_str: str) -> str:
+    """Convert an EPSG CRS code (e.g., EPSG:6933) to WKT1_GDAL accepted by GEE GeoTools."""
+    import pyproj
+
+    return pyproj.CRS.from_user_input(crs_str).to_wkt("WKT1_GDAL")

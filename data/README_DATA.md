@@ -1,13 +1,14 @@
 # Log Provenance Data Mentah (Wajib Diisi Setiap Unduh Data)
 
-Data mentah di `data/raw/` dan panel olahan di `data/processed/` **tidak di-push ke Git** (diblokir di `.gitignore`). Catat sumber, URL, tanggal unduh, dan lisensi setiap dataset di tabel ini agar riset 100% reproducible.
+Data mentah di `data/raw/` dan panel olahan di `data/processed/` **tidak di-push ke Git** (diblokir di `.gitignore`). Seluruh dataset di bawah ini diunduh dari sumber terbuka resmi (tanpa data sintetis/dummy) dan dapat direproduksi penuh lewat `src/00_download_open_data.py`, `src/01_build_master_grid.py`, dan `src/02_gee_extract.py`.
 
-| Dataset | Nama File Lokal | Sumber / Asset ID | Rentang Waktu | Tanggal Unduh | Lisensi |
+| Dataset | Nama File Lokal | Sumber / Asset ID / URL | Cakupan & Ringkasan | Tanggal Unduh | Lisensi |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Poligon Gambut Kalteng | `data/raw/...` | GFW / CIFOR | Statis | TBD | Verifikasi di portal |
-| Batas Provinsi Kalteng | `data/raw/...` | GADM / BIG | Statis | TBD | Verifikasi di portal |
-| SMAP L4 9km (via GEE) | `data/raw/gee_smap_l4.csv` | GEE Catalog (verifikasi Asset ID) | 2015-04 – 2026 | TBD | NASA Open Data |
-| CHIRPS Daily (via GEE) | `data/raw/gee_chirps.csv` | GEE Catalog (verifikasi Asset ID) | 2015-01 – 2026 | TBD | Public domain |
-| ERA5-Land Monthly (via GEE) | `data/raw/gee_era5land.csv` | GEE Catalog (verifikasi Asset ID) | 2015-01 – 2026 | TBD | Copernicus |
-| Indeks ONI & DMI | `data/raw/noaa_oni_dmi.csv` | NOAA PSL | 2015-01 – 2026 | TBD | Public domain |
-| Hotspot VIIRS 375m | `data/raw/firms_viirs_kalteng.csv` | NASA FIRMS Archive | 2015-01 – 2026 | TBD | NASA Open Data |
+| Batas Provinsi Kalteng | `data/raw/gadm41_IDN_1.json.zip` & `data/raw/kalteng_boundary.gpkg` | GADM v4.1 Level 1 (`https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_IDN_1.json.zip`) | 1 poligon Provinsi Kalimantan Tengah (`bbox: 110.7322, -3.5436, 115.8470, 0.7933`) | 2026-12-31 | GADM (bebas untuk riset akademik nonkomersial) |
+| Sebaran Gambut (Extent) | `data/interim/kalteng_land_grid.gpkg` & `data/processed/master_grid.gpkg` | Global Peatland Map 2.0 via GEE Community Catalog (`projects/sat-io/open-datasets/GLOBAL-PEATLAND-DATABASE`, UNEP / Greifswald Mire Centre) | 1.855 sel daratan 9 km (`EPSG:6933`); 704 grid gambut (`peat_fraction >= 0.20`, estimasi 50.057 km2) | 2026-12-31 | Open / CC-BY (UNEP-WCMC / GMC) |
+| Ketebalan Gambut | `data/processed/master_grid.gpkg` (`peat_thickness_cm`) | PEATGRIDS via GEE Community Catalog (`projects/sat-io/open-datasets/PEATGRIDS/THICKNESS_CM`, Widyastuti et al.) | 704 grid gambut, 0% missing, rata-rata 257,7 cm | 2026-12-31 | CC-BY 4.0 |
+| SMAP L4 9km (via GEE) | `data/raw/gee_smap_l4.csv` | GEE Catalog `NASA/SMAP/SPL4SMGP/008` (`sm_rootzone`, `sm_surface`) | 98.560 baris (704 grid x 140 bulan, `2015-04-01` s/d `2026-11-01`), 0,000% missing | 2026-12-31 | NASA Open Data |
+| CHIRPS Daily (via GEE) | `data/raw/gee_chirps.csv` | GEE Catalog `UCSB-CHG/CHIRPS/DAILY` (`rain_30d`, `dry_days_30d < 1 mm`) | 100.672 baris (704 grid x 143 bulan, `2015-01-01` s/d `2026-11-01`), 0,000% missing | 2026-12-31 | Public domain (UCSB-CHG) |
+| ERA5-Land Monthly (via GEE) | `data/raw/gee_era5land.csv` | GEE Catalog `ECMWF/ERA5_LAND/MONTHLY_AGGR` (`temperature_2m`, `dewpoint_temperature_2m` dikonversi ke C) | 100.672 baris (704 grid x 143 bulan, `2015-01-01` s/d `2026-11-01`), 0,000% missing | 2026-12-31 | Copernicus License |
+| Indeks ONI & DMI | `data/raw/noaa_oni_dmi.csv` | NOAA CPC ONI (`https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt`, end-of-window anti-leakage) & NOAA PSL DMI HadISST1.1 (`https://psl.noaa.gov/gcos_wgsp/Timeseries/Data/dmi.had.long.data`) | 146 bulan (`2014-10-01` s/d `2026-11-01`); ONI 146/146 lengkap, DMI 140/146 (lengkap s/d `2026-05-01`) | 2026-12-31 | Public domain (NOAA) |
+| Hotspot VIIRS 375m | `data/raw/firms_viirs_kalteng.csv` | NASA FIRMS Country Yearly Archive (`https://firms.modaps.eosdis.nasa.gov/data/country/viirs-snpp/{YEAR}/viirs-snpp_{YEAR}_Indonesia.csv`, 2015-2025) | 598.669 deteksi dalam bbox Kalteng (`2015-01-01` s/d `2025-12-30`; n=554.669, h=19.807, l=24.193) | 2026-12-31 | NASA Open Data |

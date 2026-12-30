@@ -1,0 +1,35 @@
+{
+  "equal_area_crs": "EPSG:6933",
+  "grid_size_m": 9000.0,
+  "min_land_fraction": 0.7,
+  "locked_min_peat_fraction": 0.2,
+  "n_candidate_land_grids": 1855,
+  "peat_source_extent": "projects/sat-io/open-datasets/GLOBAL-PEATLAND-DATABASE",
+  "peat_source_thickness": "projects/sat-io/open-datasets/PEATGRIDS/THICKNESS_CM",
+  "thresholds": [
+    {
+      "min_peat_fraction": 0.15,
+      "n_grids": 721,
+      "total_cell_area_km2": 58401.0,
+      "est_peat_area_km2": 50305.0,
+      "mean_peat_fraction": 0.8613722367767674,
+      "mean_peat_thickness_cm": 257.629523204591
+    },
+    {
+      "min_peat_fraction": 0.2,
+      "n_grids": 704,
+      "total_cell_area_km2": 57024.0,
+      "est_peat_area_km2": 50057.0,
+      "mean_peat_fraction": 0.8778233726150394,
+      "mean_peat_thickness_cm": 257.67441976471383
+    },
+    {
+      "min_peat_fraction": 0.3,
+      "n_grids": 663,
+      "total_cell_area_km2": 53703.0,
+      "est_peat_area_km2": 49238.0,
+      "mean_peat_fraction": 0.9168575312366161,
+      "mean_peat_thickness_cm": 257.4488540055051
+    }
+  ]
+}
