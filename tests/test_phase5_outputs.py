@@ -81,19 +81,43 @@ def test_draft_report_numbers_sync_with_metrics() -> None:
     sm = pd.read_csv(METRICS_DIR / "summary_metrics.csv")
     lift = pd.read_csv(METRICS_DIR / "viirs_lift_metrics.csv")
     shap_grp = json.loads((METRICS_DIR / "shap_group_comparison.json").read_text(encoding="utf-8"))
+    target_audit = json.loads(
+        (METRICS_DIR / "target_selection_audit.json").read_text(encoding="utf-8")
+    )
 
     xgb_h1 = sm.loc[(sm["horizon"] == 1) & (sm["model"] == "XGBoost_MSE")].iloc[0]
     xgb_h2 = sm.loc[(sm["horizon"] == 2) & (sm["model"] == "XGBoost_MSE")].iloc[0]
+    q_h1 = sm.loc[(sm["horizon"] == 1) & (sm["model"] == "XGBoost_Q50")].iloc[0]
+    q_h3 = sm.loc[(sm["horizon"] == 3) & (sm["model"] == "XGBoost_Q50")].iloc[0]
     lift_h1 = lift.loc[
         (lift["horizon"] == 1)
         & (lift["subset"] == "all_oof_years")
         & (lift["ranking_score"] == "pred_drought_index_zgrid")
+    ].iloc[0]
+    lift_h1_wm = lift.loc[
+        (lift["horizon"] == 1)
+        & (lift["subset"] == "all_oof_years")
+        & (lift["ranking_score"] == "pred_sm_anom_calendar")
     ].iloc[0]
 
     assert f"{xgb_h1['pr_auc']:.4f}".replace(".", ",") in text or f"{xgb_h1['pr_auc']:.4f}" in text
     assert f"{xgb_h2['r2_anom']:.4f}".replace(".", ",") in text or f"{xgb_h2['r2_anom']:.4f}" in text
     assert f"{lift_h1['pooled_capture']*100:.1f}".replace(".", ",") in text
     assert f"{lift_h1['pooled_lift']:.2f}".replace(".", ",") in text
+    # Verify pure within-month spatial VIIRS metrics are reported alongside pooled metrics
+    assert f"{lift_h1_wm['within_month_capture']*100:.1f}".replace(".", ",") in text
+    assert f"{lift_h1_wm['within_month_lift']:.2f}".replace(".", ",") in text
+    # Verify aggregate OOF quantile under-coverage is transparently stated
+    assert f"{q_h1['coverage_80pct']*100:.1f}".replace(".", ",") in text
+    assert f"{q_h3['coverage_80pct']*100:.1f}".replace(".", ",") in text
+    assert "pita ideal" not in text.lower()
+    # Verify target_selection_audit.json within-month and pooled metrics match report text
+    rz_audit = target_audit["target_comparison_2019_2023"]["sm_rootzone"]
+    sanity = target_audit["hydrological_sanity_checks"]
+    assert f"{rz_audit['obs_viirs_within_month_capture_at_20pct_anom_2019_2023']*100:.1f}".replace(".", ",") in text
+    assert f"{rz_audit['obs_viirs_pooled_capture_at_20pct_zgrid_2019_2023']*100:.1f}".replace(".", ",") in text
+    assert f"{rz_audit['pearson_anom_vs_log1p_viirs_2019_2023']:.4f}".replace(".", ",") in text
+    assert f"{sanity['pearson_temporal_anom_rain60_sm_rootzone']:.4f}".replace(".", ",") in text
 
     macro = [g for g in shap_grp["groups"] if g["feature_group"] == "Macro-Climate & Seasonality"][0]
     assert f"{macro['share_pct_h3']:.1f}".replace(".", ",") in text

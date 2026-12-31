@@ -30,8 +30,22 @@ def _compute_observed_anomaly_for_eda(df: pd.DataFrame, col: str) -> pd.Series:
     return ((df[col] - mean) / std).astype(np.float32)
 
 
-def _compute_capture_at_20(sub: pd.DataFrame, score_col: str) -> float:
-    """Fraction of total VIIRS hotspots falling inside the driest 20% grid-months."""
+def _compute_deseasonalized_grid_std_anom(df: pd.DataFrame, col: str) -> pd.Series:
+    """Compute deseasonalized temporal anomaly scaled by each grid's overall std for EDA."""
+    mean_gm = df.groupby(["grid_id", "month"])[col].transform("mean")
+    std_g = df.groupby("grid_id")[col].transform("std").clip(lower=1e-4)
+    return ((df[col] - mean_gm) / std_g).astype(np.float32)
+
+
+def _compute_grid_zscore(df: pd.DataFrame, col: str) -> pd.Series:
+    """Compute overall grid-level z-score (preserves seasonal dry-vs-wet cycle per grid)."""
+    mean_g = df.groupby("grid_id")[col].transform("mean")
+    std_g = df.groupby("grid_id")[col].transform("std").clip(lower=1e-4)
+    return ((df[col] - mean_g) / std_g).astype(np.float32)
+
+
+def _compute_within_month_capture_at_20(sub: pd.DataFrame, score_col: str) -> float:
+    """Pure spatial ranking: fraction of VIIRS hotspots in driest 20% grids within each month."""
     total_hs = float(sub["viirs_hotspot_count"].sum())
     if total_hs <= 0:
         return 0.0
@@ -41,6 +55,16 @@ def _compute_capture_at_20(sub: pd.DataFrame, score_col: str) -> float:
         top = grp.nsmallest(n_top, score_col)
         captured += float(top["viirs_hotspot_count"].sum())
     return captured / total_hs
+
+
+def _compute_pooled_capture_at_20(sub: pd.DataFrame, score_col: str) -> float:
+    """Spatio-temporal pooled ranking: fraction of VIIRS hotspots in driest 20% grid-months."""
+    total_hs = float(sub["viirs_hotspot_count"].sum())
+    if total_hs <= 0:
+        return 0.0
+    n_top = max(1, int(np.ceil(0.20 * len(sub))))
+    top = sub.nsmallest(n_top, score_col)
+    return float(top["viirs_hotspot_count"].sum()) / total_hs
 
 
 def main() -> int:
@@ -245,6 +269,12 @@ def main() -> int:
     panel_eda = panel.copy()
     panel_eda["sm_rootzone_anom_eda"] = _compute_observed_anomaly_for_eda(panel_eda, "sm_rootzone")
     panel_eda["sm_surface_anom_eda"] = _compute_observed_anomaly_for_eda(panel_eda, "sm_surface")
+    panel_eda["sm_rootzone_zgrid_eda"] = _compute_grid_zscore(panel_eda, "sm_rootzone")
+    panel_eda["sm_surface_zgrid_eda"] = _compute_grid_zscore(panel_eda, "sm_surface")
+    panel_eda["sm_rootzone_tanom_eda"] = _compute_deseasonalized_grid_std_anom(panel_eda, "sm_rootzone")
+    panel_eda["sm_surface_tanom_eda"] = _compute_deseasonalized_grid_std_anom(panel_eda, "sm_surface")
+    panel_eda["rain_60d_tanom_eda"] = _compute_deseasonalized_grid_std_anom(panel_eda, "rain_60d")
+    panel_eda["vpd_kpa_tanom_eda"] = _compute_deseasonalized_grid_std_anom(panel_eda, "vpd_kpa")
     panel_eda["log1p_viirs"] = np.log1p(panel_eda["viirs_hotspot_count"].astype(np.float64))
 
     sanity = {
@@ -252,6 +282,18 @@ def main() -> int:
         "pearson_rain60_sm_surface": float(panel_eda["rain_60d"].corr(panel_eda["sm_surface"])),
         "pearson_vpd_sm_rootzone": float(panel_eda["vpd_kpa"].corr(panel_eda["sm_rootzone"])),
         "pearson_vpd_sm_surface": float(panel_eda["vpd_kpa"].corr(panel_eda["sm_surface"])),
+        "pearson_temporal_anom_rain60_sm_rootzone": float(
+            panel_eda["rain_60d_tanom_eda"].corr(panel_eda["sm_rootzone_tanom_eda"])
+        ),
+        "pearson_temporal_anom_rain60_sm_surface": float(
+            panel_eda["rain_60d_tanom_eda"].corr(panel_eda["sm_surface_tanom_eda"])
+        ),
+        "pearson_temporal_anom_vpd_sm_rootzone": float(
+            panel_eda["vpd_kpa_tanom_eda"].corr(panel_eda["sm_rootzone_tanom_eda"])
+        ),
+        "pearson_temporal_anom_vpd_sm_surface": float(
+            panel_eda["vpd_kpa_tanom_eda"].corr(panel_eda["sm_surface_tanom_eda"])
+        ),
     }
 
     extreme_dry = panel_eda.loc[panel_eda["year"].isin([2019, 2023])].copy()
@@ -260,6 +302,7 @@ def main() -> int:
     target_comparison: dict[str, dict[str, float]] = {}
     for target_col in ("sm_rootzone", "sm_surface"):
         anom_col = f"{target_col}_anom_eda"
+        zgrid_col = f"{target_col}_zgrid_eda"
         p_all = float(extreme_dry[anom_col].corr(extreme_dry["viirs_hotspot_count"]))
         p_log = float(extreme_dry[anom_col].corr(extreme_dry["log1p_viirs"]))
         s_all = float(stats.spearmanr(extreme_dry[anom_col], extreme_dry["viirs_hotspot_count"]).statistic)
@@ -269,18 +312,38 @@ def main() -> int:
                 extreme_dry_season[anom_col], extreme_dry_season["viirs_hotspot_count"]
             ).statistic
         )
-        cap20_all = _compute_capture_at_20(extreme_dry, anom_col)
-        cap20_dry = _compute_capture_at_20(extreme_dry_season, anom_col)
+        p_zgrid_log = float(extreme_dry[zgrid_col].corr(extreme_dry["log1p_viirs"]))
+        s_zgrid_all = float(
+            stats.spearmanr(extreme_dry[zgrid_col], extreme_dry["viirs_hotspot_count"]).statistic
+        )
+        wm_cap20_all = _compute_within_month_capture_at_20(extreme_dry, anom_col)
+        wm_cap20_dry = _compute_within_month_capture_at_20(extreme_dry_season, anom_col)
+        pooled_cap20_anom = _compute_pooled_capture_at_20(extreme_dry, anom_col)
+        pooled_cap20_zgrid = _compute_pooled_capture_at_20(extreme_dry, zgrid_col)
+        pooled_cap20_zgrid_dry = _compute_pooled_capture_at_20(extreme_dry_season, zgrid_col)
+        wm_cap20_zgrid_all = _compute_within_month_capture_at_20(extreme_dry, zgrid_col)
         target_comparison[target_col] = {
             "pearson_anom_vs_viirs_2019_2023": p_all,
             "pearson_anom_vs_log1p_viirs_2019_2023": p_log,
             "spearman_anom_vs_viirs_2019_2023": s_all,
             "pearson_anom_vs_log1p_viirs_dry_2019_2023": p_dry_log,
             "spearman_anom_vs_viirs_dry_2019_2023": s_dry,
-            "obs_viirs_capture_at_20pct_2019_2023": cap20_all,
-            "obs_viirs_lift_at_20pct_2019_2023": cap20_all / 0.20,
-            "obs_viirs_capture_at_20pct_dry_2019_2023": cap20_dry,
-            "obs_viirs_lift_at_20pct_dry_2019_2023": cap20_dry / 0.20,
+            "pearson_zgrid_vs_log1p_viirs_2019_2023": p_zgrid_log,
+            "spearman_zgrid_vs_viirs_2019_2023": s_zgrid_all,
+            "obs_viirs_capture_at_20pct_2019_2023": wm_cap20_all,
+            "obs_viirs_lift_at_20pct_2019_2023": wm_cap20_all / 0.20,
+            "obs_viirs_capture_at_20pct_dry_2019_2023": wm_cap20_dry,
+            "obs_viirs_lift_at_20pct_dry_2019_2023": wm_cap20_dry / 0.20,
+            "obs_viirs_within_month_capture_at_20pct_anom_2019_2023": wm_cap20_all,
+            "obs_viirs_within_month_lift_at_20pct_anom_2019_2023": wm_cap20_all / 0.20,
+            "obs_viirs_within_month_capture_at_20pct_zgrid_2019_2023": wm_cap20_zgrid_all,
+            "obs_viirs_within_month_lift_at_20pct_zgrid_2019_2023": wm_cap20_zgrid_all / 0.20,
+            "obs_viirs_pooled_capture_at_20pct_anom_2019_2023": pooled_cap20_anom,
+            "obs_viirs_pooled_lift_at_20pct_anom_2019_2023": pooled_cap20_anom / 0.20,
+            "obs_viirs_pooled_capture_at_20pct_zgrid_2019_2023": pooled_cap20_zgrid,
+            "obs_viirs_pooled_lift_at_20pct_zgrid_2019_2023": pooled_cap20_zgrid / 0.20,
+            "obs_viirs_pooled_capture_at_20pct_zgrid_dry_2019_2023": pooled_cap20_zgrid_dry,
+            "obs_viirs_pooled_lift_at_20pct_zgrid_dry_2019_2023": pooled_cap20_zgrid_dry / 0.20,
         }
 
     # Hard hydrological sanity gate (DATA_PIPELINE.md Section 2.C.3)
@@ -325,6 +388,12 @@ def main() -> int:
         "viirs_aggregation_stats": viirs_stats,
         "annual_peat_grid_viirs_hotspots": annual_hs_str,
         "hydrological_sanity_checks": sanity,
+        "metric_definitions": {
+            "anom": "Calendar-month z-score per (grid_id, month); removes seasonal cycle.",
+            "zgrid": "Grid-level z-score per grid_id; preserves dry-vs-wet seasonal cycle.",
+            "within_month_capture": "Pure spatial ranking: top-20% driest grids selected separately inside each month.",
+            "pooled_capture": "Spatio-temporal ranking: top-20% driest grid-months selected pooled across all months in 2019 & 2023.",
+        },
         "target_comparison_2019_2023": target_comparison,
         "recommended_primary_target": recommended_target,
     }

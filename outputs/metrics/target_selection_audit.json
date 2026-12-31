@@ -35,7 +35,17 @@
     "pearson_rain60_sm_rootzone": 0.10330802827935778,
     "pearson_rain60_sm_surface": 0.366785059649885,
     "pearson_vpd_sm_rootzone": -0.1329925735709728,
-    "pearson_vpd_sm_surface": -0.3660669173215917
+    "pearson_vpd_sm_surface": -0.3660669173215917,
+    "pearson_temporal_anom_rain60_sm_rootzone": 0.7463125766787371,
+    "pearson_temporal_anom_rain60_sm_surface": 0.7689295231552671,
+    "pearson_temporal_anom_vpd_sm_rootzone": -0.6960591351632576,
+    "pearson_temporal_anom_vpd_sm_surface": -0.7251090375174044
+  },
+  "metric_definitions": {
+    "anom": "Calendar-month z-score per (grid_id, month); removes seasonal cycle.",
+    "zgrid": "Grid-level z-score per grid_id; preserves dry-vs-wet seasonal cycle.",
+    "within_month_capture": "Pure spatial ranking: top-20% driest grids selected separately inside each month.",
+    "pooled_capture": "Spatio-temporal ranking: top-20% driest grid-months selected pooled across all months in 2019 & 2023."
   },
   "target_comparison_2019_2023": {
     "sm_rootzone": {
@@ -44,10 +54,22 @@
       "spearman_anom_vs_viirs_2019_2023": -0.13127257524174027,
       "pearson_anom_vs_log1p_viirs_dry_2019_2023": -0.09753329230950361,
       "spearman_anom_vs_viirs_dry_2019_2023": -0.0926635548700667,
+      "pearson_zgrid_vs_log1p_viirs_2019_2023": -0.4518346205048559,
+      "spearman_zgrid_vs_viirs_2019_2023": -0.45211140329671023,
       "obs_viirs_capture_at_20pct_2019_2023": 0.19437116071689334,
       "obs_viirs_lift_at_20pct_2019_2023": 0.9718558035844667,
       "obs_viirs_capture_at_20pct_dry_2019_2023": 0.20325280477894225,
-      "obs_viirs_lift_at_20pct_dry_2019_2023": 1.0162640238947112
+      "obs_viirs_lift_at_20pct_dry_2019_2023": 1.0162640238947112,
+      "obs_viirs_within_month_capture_at_20pct_anom_2019_2023": 0.19437116071689334,
+      "obs_viirs_within_month_lift_at_20pct_anom_2019_2023": 0.9718558035844667,
+      "obs_viirs_within_month_capture_at_20pct_zgrid_2019_2023": 0.2043593812365534,
+      "obs_viirs_within_month_lift_at_20pct_zgrid_2019_2023": 1.021796906182767,
+      "obs_viirs_pooled_capture_at_20pct_anom_2019_2023": 0.1145043369904888,
+      "obs_viirs_pooled_lift_at_20pct_anom_2019_2023": 0.5725216849524439,
+      "obs_viirs_pooled_capture_at_20pct_zgrid_2019_2023": 0.8444329786509088,
+      "obs_viirs_pooled_lift_at_20pct_zgrid_2019_2023": 4.2221648932545435,
+      "obs_viirs_pooled_capture_at_20pct_zgrid_dry_2019_2023": 0.6646402600555151,
+      "obs_viirs_pooled_lift_at_20pct_zgrid_dry_2019_2023": 3.3232013002775753
     },
     "sm_surface": {
       "pearson_anom_vs_viirs_2019_2023": -0.04575680632679611,
@@ -55,10 +77,22 @@
       "spearman_anom_vs_viirs_2019_2023": -0.11183480183137538,
       "pearson_anom_vs_log1p_viirs_dry_2019_2023": -0.09317725755840524,
       "spearman_anom_vs_viirs_dry_2019_2023": -0.08324139436521416,
+      "pearson_zgrid_vs_log1p_viirs_2019_2023": -0.45893293000896046,
+      "spearman_zgrid_vs_viirs_2019_2023": -0.46832142839150775,
       "obs_viirs_capture_at_20pct_2019_2023": 0.15767953972410706,
       "obs_viirs_lift_at_20pct_2019_2023": 0.7883976986205352,
       "obs_viirs_capture_at_20pct_dry_2019_2023": 0.16393840568238188,
-      "obs_viirs_lift_at_20pct_dry_2019_2023": 0.8196920284119094
+      "obs_viirs_lift_at_20pct_dry_2019_2023": 0.8196920284119094,
+      "obs_viirs_within_month_capture_at_20pct_anom_2019_2023": 0.15767953972410706,
+      "obs_viirs_within_month_lift_at_20pct_anom_2019_2023": 0.7883976986205352,
+      "obs_viirs_within_month_capture_at_20pct_zgrid_2019_2023": 0.13759601249987832,
+      "obs_viirs_within_month_lift_at_20pct_zgrid_2019_2023": 0.6879800624993916,
+      "obs_viirs_pooled_capture_at_20pct_anom_2019_2023": 0.09556955247709815,
+      "obs_viirs_pooled_lift_at_20pct_anom_2019_2023": 0.47784776238549076,
+      "obs_viirs_pooled_capture_at_20pct_zgrid_2019_2023": 0.8092600344622813,
+      "obs_viirs_pooled_lift_at_20pct_zgrid_2019_2023": 4.0463001723114065,
+      "obs_viirs_pooled_capture_at_20pct_zgrid_dry_2019_2023": 0.6256635953941466,
+      "obs_viirs_pooled_lift_at_20pct_zgrid_dry_2019_2023": 3.1283179769707328
     }
   },
   "recommended_primary_target": "sm_rootzone"

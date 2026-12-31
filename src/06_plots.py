@@ -283,7 +283,7 @@ def plot_fig3_viirs_lift(
     """Render external NASA VIIRS Capture@20%/Lift and hotspot concentration across 4 vulnerability classes."""
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.4), constrained_layout=True)
 
-    # Panel A: Capture@20% and Lift@20% across horizons h=1..4
+    # Panel A: Capture@20% and Lift@20% across horizons h=1..4 (explicitly separating Pooled vs Within-Month)
     ax = axes[0]
     sub_all = lift_df.loc[
         (lift_df["subset"] == "all_oof_years")
@@ -293,28 +293,36 @@ def plot_fig3_viirs_lift(
         (lift_df["subset"] == "dry_season_jun_oct")
         & (lift_df["ranking_score"] == "pred_drought_index_zgrid")
     ].sort_values("horizon")
+    sub_wm = lift_df.loc[
+        (lift_df["subset"] == "all_oof_years")
+        & (lift_df["ranking_score"] == "pred_sm_anom_calendar")
+    ].sort_values("horizon")
 
     x = np.arange(len(sub_all))
-    w = 0.35
-    b1 = ax.bar(x - w / 2, sub_all["pooled_capture"] * 100.0, width=w, color="#d7191c", alpha=0.88, label="All OOF Months (2019, 2021, 2023, 2025)")
-    b2 = ax.bar(x + w / 2, sub_dry["pooled_capture"] * 100.0, width=w, color="#fdae61", alpha=0.92, edgecolor="#8c510a", label="Dry Season Only (Jun-Oct)")
+    w = 0.27
+    b1 = ax.bar(x - w, sub_all["pooled_capture"] * 100.0, width=w, color="#d7191c", alpha=0.88, label="Pooled Spatio-Temporal: All OOF (z_grid)")
+    b2 = ax.bar(x, sub_dry["pooled_capture"] * 100.0, width=w, color="#fdae61", alpha=0.92, edgecolor="#8c510a", label="Pooled Spatio-Temporal: Dry Jun-Oct (z_grid)")
+    b3 = ax.bar(x + w, sub_wm["within_month_capture"] * 100.0, width=w, color="#2b83ba", alpha=0.90, edgecolor="#1b4f72", label="Within-Month Spatial Only: All OOF (sm_anom)")
     ax.axhline(20.0, color="#333333", ls="--", lw=1.2, label="Random Guessing Baseline (20%, Lift = 1.0x)")
 
     for bar, lift in zip(b1, sub_all["pooled_lift"]):
         h_val = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2, h_val + 1.4, f"{h_val:.1f}%\n({lift:.2f}x)", ha="center", va="bottom", fontsize=8, fontweight="bold", color="#9e1114")
+        ax.text(bar.get_x() + bar.get_width() / 2, h_val + 1.4, f"{h_val:.1f}%\n({lift:.2f}x)", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color="#9e1114")
     for bar, lift in zip(b2, sub_dry["pooled_lift"]):
         h_val = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2, h_val + 1.4, f"{h_val:.1f}%\n({lift:.2f}x)", ha="center", va="bottom", fontsize=8, color="#7a4206")
+        ax.text(bar.get_x() + bar.get_width() / 2, h_val + 1.4, f"{h_val:.1f}%\n({lift:.2f}x)", ha="center", va="bottom", fontsize=7.4, color="#7a4206")
+    for bar, lift in zip(b3, sub_wm["within_month_lift"]):
+        h_val = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width() / 2, h_val + 1.4, f"{h_val:.1f}%\n({lift:.2f}x)", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color="#1b4f72")
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"h = {int(h)}" for h in sub_all["horizon"]])
-    ax.set_ylim(0, 126)
+    ax.set_ylim(0, 134)
     ax.set_xlabel("Forecast Lead Time (Months Ahead)")
     ax.set_ylabel("VIIRS Hotspot Capture@20% (%)")
-    ax.set_title("(a) Top-20% Predicted Dryness VIIRS Capture & Lift")
+    ax.set_title("(a) Top-20% VIIRS Capture & Lift: Pooled vs Within-Month Spatial")
     ax.grid(axis="y", alpha=0.25, ls=":")
-    ax.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.95)
+    ax.legend(loc="upper right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.95)
 
     # Panel B: Hotspot Share vs Area Share across 4 vulnerability classes (h=1 and h=3)
     ax2 = axes[1]
