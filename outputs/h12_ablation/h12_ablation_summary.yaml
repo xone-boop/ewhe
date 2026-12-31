@@ -1,0 +1,36 @@
+experiment_branch: exp/horizon-12-atmo-ablation
+data_sources_added:
+  gee_era5_land_atmo:
+  - u_component_of_wind_10m
+  - v_component_of_wind_10m
+  - surface_solar_radiation_downwards_sum
+  - surface_thermal_radiation_downwards_sum
+  - surface_pressure
+  - potential_evaporation_sum
+  - total_evaporation_sum
+  - runoff_sum
+  noaa_cpc_soi: https://www.cpc.ncep.noaa.gov/data/indices/soi
+  causal_enso_velocity:
+  - oni_delta_3m
+  - oni_delta_6m
+  - soi_delta_3m
+  - soi_3m_mean
+baseline_27_first_nonpositive_ss_clim_horizon: 5
+mean_oof_ss_clim_h1_to_h4:
+  Baseline_27: 0.3161
+  Plus_Wind_Cloud_Atmo: 0.3239
+  Plus_Atmo_ENSO_Velocity: 0.212
+mean_oof_ss_clim_h5_to_h12:
+  Baseline_27: -0.7094
+  Plus_Wind_Cloud_Atmo: -0.6432
+  Plus_Atmo_ENSO_Velocity: -0.7274
+mean_blind2026_ss_clim_h1_to_h4:
+  Baseline_27: 0.5868
+  Plus_Wind_Cloud_Atmo: 0.5894
+  Plus_Atmo_ENSO_Velocity: 0.6404
+mean_blind2026_ss_clim_h5_to_h12:
+  Baseline_27: -0.0891
+  Plus_Wind_Cloud_Atmo: -0.049
+  Plus_Atmo_ENSO_Velocity: -0.0587
+disclaimer: 'DISCLAIMER: Horizons h=5..12 (April-November 2027) cross the Spring Predictability
+  Barrier and are strictly exploratory stress tests, NOT operational drought warnings.'
