@@ -1,4 +1,8 @@
 experiment_branch: exp/horizon-12-atmo-ablation
+audit_controls:
+  pev_mm_formula: -np.minimum(pev_m, 0.0) * 1000.0 (ECMWF upward flux convention)
+  climatology_cutoff: origin_cutoff = test_start - h months (zero post-origin leakage)
+  dmi_imputation_regime: uniform_train_median_dmi
 data_sources_added:
   gee_era5_land_atmo:
   - u_component_of_wind_10m
@@ -16,21 +20,30 @@ data_sources_added:
   - soi_delta_3m
   - soi_3m_mean
 baseline_27_first_nonpositive_ss_clim_horizon: 5
+spb_diagnostic_h2_to_h5_baseline27:
+  mean_ss_clim_crossing_mam_spring: -0.2426
+  mean_ss_clim_not_crossing_mam_spring: 0.004
+  delta_cross_minus_nocross: -0.2466
 mean_oof_ss_clim_h1_to_h4:
-  Baseline_27: 0.3161
-  Plus_Wind_Cloud_Atmo: 0.3239
-  Plus_Atmo_ENSO_Velocity: 0.212
+  Baseline_27: 0.3049
+  Baseline_27_StrongReg: 0.3483
+  Plus_Wind_Cloud_Atmo: 0.3008
+  Plus_Atmo_ENSO_Velocity: 0.191
 mean_oof_ss_clim_h5_to_h12:
-  Baseline_27: -0.7094
-  Plus_Wind_Cloud_Atmo: -0.6432
-  Plus_Atmo_ENSO_Velocity: -0.7274
+  Baseline_27: -0.5565
+  Baseline_27_StrongReg: -0.4733
+  Plus_Wind_Cloud_Atmo: -0.5334
+  Plus_Atmo_ENSO_Velocity: -0.4065
 mean_blind2026_ss_clim_h1_to_h4:
-  Baseline_27: 0.5868
-  Plus_Wind_Cloud_Atmo: 0.5894
-  Plus_Atmo_ENSO_Velocity: 0.6404
+  Baseline_27: 0.5928
+  Baseline_27_StrongReg: 0.5052
+  Plus_Wind_Cloud_Atmo: 0.5748
+  Plus_Atmo_ENSO_Velocity: 0.6555
 mean_blind2026_ss_clim_h5_to_h12:
-  Baseline_27: -0.0891
-  Plus_Wind_Cloud_Atmo: -0.049
-  Plus_Atmo_ENSO_Velocity: -0.0587
+  Baseline_27: -0.0498
+  Baseline_27_StrongReg: -0.0844
+  Plus_Wind_Cloud_Atmo: -0.0102
+  Plus_Atmo_ENSO_Velocity: 0.0451
 disclaimer: 'DISCLAIMER: Horizons h=5..12 (April-November 2027) cross the Spring Predictability
-  Barrier and are strictly exploratory stress tests, NOT operational drought warnings.'
+  Barrier and face small-sample overfitting across 3 ENSO cycles; strictly exploratory,
+  NOT operational drought warnings.'
