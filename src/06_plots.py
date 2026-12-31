@@ -221,7 +221,7 @@ def plot_fig2_skill_decay(
     ax.plot(horizons, xgb_ss_clim, marker="o", lw=2.4, color="#d7191c", label="XGBoost SS vs Climatology (Temporal CV)")
     ax.plot(horizons, xgb_ss_pers, marker="s", lw=2.2, color="#2b83ba", label="XGBoost SS vs Persistence (Temporal CV)")
     ax.plot(horizons, ridge_ss_clim, marker="^", lw=1.8, ls="-.", color="#fdae61", label="Ridge SS vs Climatology (Temporal CV)")
-    ax.plot(horizons, sp_ss_clim, marker="D", lw=1.8, ls=":", color="#1a9641", label="XGBoost SS vs Climatology (Spatial Block CV)")
+    ax.plot(horizons, sp_ss_clim, marker="D", lw=1.8, ls=":", color="#1a9641", label="XGBoost SS vs Climatology (Spatio-Temporal Block CV)")
 
     for h, v1, v2 in zip(horizons, xgb_ss_clim, xgb_ss_pers):
         if v1 >= v2:
@@ -235,12 +235,12 @@ def plot_fig2_skill_decay(
 
     ax.set_xticks(horizons)
     ax.set_xticklabels([f"h = {h}" for h in horizons])
-    ax.set_ylim(-0.30, 1.04)
+    ax.set_ylim(-0.32, 0.88)
     ax.set_xlabel("Forecast Lead Time (Months Ahead)")
     ax.set_ylabel("Forecast Skill Score (SS)")
     ax.set_title("(a) Forecast Skill Decay Across Lead Times")
     ax.grid(alpha=0.25, ls=":")
-    ax.legend(loc="upper right", bbox_to_anchor=(0.99, 0.80), frameon=True, facecolor="white", framealpha=0.94)
+    ax.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.94)
 
     # Panel B: PR-AUC for Extreme Dry (<= P15) & Model Progression
     ax2 = axes[1]
@@ -252,7 +252,7 @@ def plot_fig2_skill_decay(
     prev = float(summary_df.loc[(summary_df["horizon"] == 1) & (summary_df["model"] == "XGBoost_MSE"), "prevalence"].iloc[0])
 
     ax2.axhline(prev, color="#555555", ls="--", lw=1.1, label=f"No-Skill Prevalence ({prev:.2f})")
-    ax2.plot(horizons, xgb_pr, marker="o", lw=2.4, color="#d7191c", label="XGBoost (Quantile Exceedance)")
+    ax2.plot(horizons, xgb_pr, marker="o", lw=2.4, color="#d7191c", label="XGBoost MSE (Residual-Calibrated)")
     ax2.plot(horizons, ridge_pr, marker="^", lw=1.9, color="#fdae61", label="Ridge Regression")
     ax2.plot(horizons, ols_pr, marker="v", lw=1.6, ls="--", color="#7570b3", label="Simple OLS (1 Feature)")
     ax2.plot(horizons, surr_pr, marker="s", lw=1.8, ls="-.", color="#1b9e77", label="Surrogate Entropy DT (depth=3)")
@@ -270,7 +270,7 @@ def plot_fig2_skill_decay(
     ax2.grid(alpha=0.25, ls=":")
     ax2.legend(loc="best", frameon=True, facecolor="white", framealpha=0.92)
 
-    fig.suptitle("Multi-Horizon Predictability & Forecast Skill Decay (Expanding Window OOF & Spatial CV)")
+    fig.suptitle("Multi-Horizon Predictability & Forecast Skill Decay (Expanding Window OOF & Spatio-Temporal Block CV)")
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -297,12 +297,26 @@ def plot_fig3_viirs_lift(
         (lift_df["subset"] == "all_oof_years")
         & (lift_df["ranking_score"] == "pred_sm_anom_calendar")
     ].sort_values("horizon")
+    sub_seas = lift_df.loc[
+        (lift_df["subset"] == "all_oof_years")
+        & (lift_df["ranking_score"] == "month_only_seasonality_baseline")
+    ].sort_values("horizon")
 
     x = np.arange(len(sub_all))
     w = 0.27
     b1 = ax.bar(x - w, sub_all["pooled_capture"] * 100.0, width=w, color="#d7191c", alpha=0.88, label="Pooled Spatio-Temporal: All OOF (z_grid)")
     b2 = ax.bar(x, sub_dry["pooled_capture"] * 100.0, width=w, color="#fdae61", alpha=0.92, edgecolor="#8c510a", label="Pooled Spatio-Temporal: Dry Jun-Oct (z_grid)")
     b3 = ax.bar(x + w, sub_wm["within_month_capture"] * 100.0, width=w, color="#2b83ba", alpha=0.90, edgecolor="#1b4f72", label="Within-Month Spatial Only: All OOF (sm_anom)")
+    if not sub_seas.empty:
+        seas_cap = float(sub_seas["pooled_capture"].iloc[0]) * 100.0
+        seas_lift = float(sub_seas["pooled_lift"].iloc[0])
+        ax.axhline(
+            seas_cap,
+            color="#6a3d9a",
+            ls=":",
+            lw=1.6,
+            label=f"Month-Only Seasonality Baseline ({seas_cap:.1f}%, Lift = {seas_lift:.2f}x)",
+        )
     ax.axhline(20.0, color="#333333", ls="--", lw=1.2, label="Random Guessing Baseline (20%, Lift = 1.0x)")
 
     for bar, lift in zip(b1, sub_all["pooled_lift"]):
@@ -317,12 +331,12 @@ def plot_fig3_viirs_lift(
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"h = {int(h)}" for h in sub_all["horizon"]])
-    ax.set_ylim(0, 134)
+    ax.set_ylim(0, 146)
     ax.set_xlabel("Forecast Lead Time (Months Ahead)")
     ax.set_ylabel("VIIRS Hotspot Capture@20% (%)")
     ax.set_title("(a) Top-20% VIIRS Capture & Lift: Pooled vs Within-Month Spatial")
     ax.grid(axis="y", alpha=0.25, ls=":")
-    ax.legend(loc="upper right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.95)
+    ax.legend(loc="upper right", fontsize=7.6, frameon=True, facecolor="white", framealpha=0.95)
 
     # Panel B: Hotspot Share vs Area Share across 4 vulnerability classes (h=1 and h=3)
     ax2 = axes[1]
@@ -347,7 +361,7 @@ def plot_fig3_viirs_lift(
     )
 
     x2 = np.arange(len(order))
-    w2 = 0.26
+    w2 = 0.27
     bars_area = ax2.bar(x2 - w2, c_h1["area_share"] * 100.0, width=w2, color="#bdbdbd", edgecolor="#555555", label="Area Share (h=1, %)")
     bars_hs1 = ax2.bar(x2, c_h1["hotspot_share"] * 100.0, width=w2, color="#d7191c", label="VIIRS Hotspot Share (h=1, %)")
     bars_hs3 = ax2.bar(x2 + w2, c_h3["hotspot_share"] * 100.0, width=w2, color="#2b83ba", label="VIIRS Hotspot Share (h=3, %)")
@@ -355,7 +369,7 @@ def plot_fig3_viirs_lift(
     for bars in (bars_area, bars_hs1, bars_hs3):
         for bar in bars:
             hv = bar.get_height()
-            ax2.text(bar.get_x() + bar.get_width() / 2, hv + 1.0, f"{hv:.1f}%", ha="center", va="bottom", fontsize=7.8)
+            ax2.text(bar.get_x() + bar.get_width() / 2, hv + 1.1, f"{hv:.1f}%", ha="center", va="bottom", fontsize=7.1)
 
     ax2.set_xticks(x2)
     ax2.set_xticklabels(["Extreme\n(<= P10)", "High\n(P10-P20)", "Moderate\n(P20-P40)", "Low\n(> P40)"])
@@ -525,7 +539,7 @@ def plot_fig5_shap_comparison(
     ax2.set_yticklabels(grp_df["feature_group"])
     ax2.set_xlim(0, float(max(grp_df["share_pct_h1"].max(), grp_df["share_pct_h3"].max())) * 1.48)
     ax2.set_xlabel("Group Mean |SHAP| Share (%)")
-    ax2.set_title("(b) Shift Across 6 Hydro-Climatic Predictor Groups")
+    ax2.set_title("(b) Shift Across 7 Hydro-Climatic Predictor Groups")
     ax2.grid(axis="x", alpha=0.25, ls=":")
     ax2.legend(loc="lower right", frameon=True, facecolor="white", framealpha=0.92)
 

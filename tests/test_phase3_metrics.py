@@ -13,6 +13,7 @@ from src.metrics_utils import (
     compute_viirs_capture_and_lift,
     enforce_non_crossing_quantiles,
     extract_entropy_tree_rules,
+    gaussian_exceedance_prob,
     pinball_loss,
     quantile_exceedance_prob,
 )
@@ -51,6 +52,30 @@ def test_regression_skill_scores_and_ci95() -> None:
     assert m["ss_persistence"] > 0.95
     assert m["r2_anom"] > 0.95
     assert m["mae_anom_ci95_low"] <= m["mae_anom"] <= m["mae_anom_ci95_high"]
+
+    # Moving-block bootstrap CI over monthly series must reflect inter-month variance
+    months = pd.date_range("2020-01-01", periods=12, freq="MS").repeat(4)
+    rng = np.random.default_rng(7)
+    yt_m = rng.normal(0.0, 1.0, size=len(months))
+    # Vary error magnitude strongly across months so temporal uncertainty is wide
+    month_err = np.repeat(np.linspace(0.1, 0.9, 12), 4)
+    yp_m = yt_m + month_err
+    m_boot = compute_regression_metrics(
+        yt_m,
+        yp_m,
+        y_true_raw=np.full_like(yt_m, 0.5),
+        y_pred_raw=np.full_like(yt_m, 0.55),
+        mse_persistence=1.0,
+        mse_climatology=1.0,
+        time_index=months,
+    )
+    assert m_boot["mae_anom_ci95_low"] < m_boot["mae_anom"] < m_boot["mae_anom_ci95_high"]
+    assert (m_boot["mae_anom_ci95_high"] - m_boot["mae_anom_ci95_low"]) > 0.15
+
+    # Gaussian exceedance prob monotonicity
+    gp = gaussian_exceedance_prob(np.array([-1.0, -1.0, -1.0]), np.array([-1.5, -1.0, -0.5]), sigma=0.4)
+    assert gp[0] > gp[1] > gp[2]
+    assert np.isclose(gp[1], 0.5, atol=1e-6)
 
 
 def test_quantile_exceedance_prob_monotonicity_and_vulnerability_classes() -> None:

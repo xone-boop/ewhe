@@ -125,7 +125,8 @@ def add_causal_base_features(
     df["month_cos"] = np.cos(angle).astype(np.float32)
 
     df["inter_vpd_rain_ratio"] = (df["vpd_60d"] / (df["rain_30d"] + 1.0)).astype(np.float32)
-    df["nb_rain_30d"] = compute_spatial_neighbor_mean(df, neighbors_df, "rain_30d", "nb_rain_30d")
+    # Note: nb_rain_30d is intentionally computed inside FoldSafeClimatology.transform_panel()
+    # using fold-isolated neighbor graphs to guarantee zero cross-block boundary leakage.
     return df
 
 
@@ -295,7 +296,10 @@ class FoldSafeClimatology:
         # Interaction feature using fold-safe rain anomaly
         df["inter_rain_anom_peat"] = (df["rain_anom_60d"] * df["peat_fraction"]).astype(np.float32)
 
-        # Contemporaneous spatial neighbor soil moisture anomaly
+        # Contemporaneous spatial neighbor context (strictly using fold-filtered neighbors_df)
+        df["nb_rain_30d"] = compute_spatial_neighbor_mean(
+            df, neighbors_df, "rain_30d", "nb_rain_30d"
+        )
         df["nb_sm_anom_lag0"] = compute_spatial_neighbor_mean(
             df, neighbors_df, "sm_anom_lag0", "nb_sm_anom_lag0"
         )
@@ -384,12 +388,19 @@ def prepare_expanding_window_fold(
     horizon: int,
     target_col: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, FoldSafeClimatology]:
-    """Build strictly leak-free Expanding Window train/test tables with h-month embargo gap."""
+    """Build strictly leak-free Expanding Window train/test tables with origin-causal embargo.
+
+    Climatology and training targets are both cut off strictly at
+        origin_cutoff = test_start - horizon months
+    so that when issuing the earliest forecast of test_year (at origin test_start - h),
+    zero observations after that origin ever enter climatology, percentiles, or model weights.
+    """
     test_start = pd.Timestamp(year=test_year, month=1, day=1)
     test_end = pd.Timestamp(year=test_year, month=12, day=1)
+    origin_cutoff = test_start - pd.DateOffset(months=horizon)
 
-    # Fit climatology strictly on historical observations BEFORE test_start.
-    clim_fit_df = base_panel.loc[base_panel["year_month"] < test_start].copy()
+    # Fit climatology strictly on historical observations <= earliest test origin (origin_cutoff).
+    clim_fit_df = base_panel.loc[base_panel["year_month"] <= origin_cutoff].copy()
     clim = FoldSafeClimatology.fit(clim_fit_df, target_col=target_col)
 
     # Transform only up through test_end so future years after test_year never enter.
@@ -397,9 +408,10 @@ def prepare_expanding_window_fold(
     transformed = clim.transform_panel(scope_panel, neighbors_df)
     supervised = build_direct_horizon_table(transformed, horizon=horizon, target_col=target_col)
 
-    # Hard embargo/purge rule: train rows must satisfy BOTH origin < test_start AND target < test_start.
+    # Hard origin-causal embargo: no train target or origin exceeds origin_cutoff.
     train_df = supervised.loc[
-        (supervised["year_month"] < test_start) & (supervised["target_year_month"] < test_start)
+        (supervised["year_month"] <= origin_cutoff)
+        & (supervised["target_year_month"] <= origin_cutoff)
     ].reset_index(drop=True)
     test_df = supervised.loc[
         (supervised["target_year_month"] >= test_start)
@@ -412,12 +424,81 @@ def prepare_expanding_window_fold(
             f"train={len(train_df)}, test={len(test_df)}"
         )
 
-    # Assert embargo integrity
-    if train_df["target_year_month"].max() >= test_start:
-        raise AssertionError("Embargo gap violation: train target overlaps test_start!")
+    # Assert strict origin-causal embargo integrity
+    if train_df["target_year_month"].max() > origin_cutoff:
+        raise AssertionError("Embargo gap violation: train target exceeds origin_cutoff!")
 
     clim.fit_feature_medians(train_df)
     return train_df, test_df, clim
+
+
+def prepare_spatio_temporal_block_fold(
+    base_panel: pd.DataFrame,
+    neighbors_df: pd.DataFrame,
+    *,
+    test_block_id: int,
+    test_year: int,
+    horizon: int,
+    target_col: str,
+) -> tuple[pd.DataFrame, pd.DataFrame, FoldSafeClimatology]:
+    """Build strictly leak-free Spatio-Temporal Block CV fold (unseen block AND unseen future year).
+
+    Eliminates both cross-block neighbor leakage (nb_rain_30d & nb_sm_anom_lag0 restricted to
+    within-split edges) and temporal global-climate synchronicity leakage (train ends at
+    origin_cutoff = test_start - h, while test evaluates only on test_block_id in test_year).
+    Test-block baseline climatology is fitted strictly on historical observations <= origin_cutoff.
+    """
+    test_start = pd.Timestamp(year=test_year, month=1, day=1)
+    test_end = pd.Timestamp(year=test_year, month=12, day=1)
+    origin_cutoff = test_start - pd.DateOffset(months=horizon)
+
+    train_grids = set(
+        base_panel.loc[base_panel["spatial_block_id"] != test_block_id, "grid_id"].astype(str)
+    )
+    test_grids = set(
+        base_panel.loc[base_panel["spatial_block_id"] == test_block_id, "grid_id"].astype(str)
+    )
+    if not train_grids or not test_grids:
+        raise RuntimeError(f"Invalid spatio-temporal split for block {test_block_id}, year {test_year}.")
+
+    train_panel_raw = base_panel.loc[
+        base_panel["grid_id"].isin(train_grids) & (base_panel["year_month"] <= origin_cutoff)
+    ].copy()
+    test_panel_scope = base_panel.loc[
+        base_panel["grid_id"].isin(test_grids) & (base_panel["year_month"] <= test_end)
+    ].copy()
+    test_panel_hist = test_panel_scope.loc[test_panel_scope["year_month"] <= origin_cutoff].copy()
+
+    clim_train = FoldSafeClimatology.fit(train_panel_raw, target_col=target_col)
+    clim_test_hist = FoldSafeClimatology.fit(test_panel_hist, target_col=target_col)
+
+    nb_train = neighbors_df.loc[
+        neighbors_df["grid_id"].isin(train_grids) & neighbors_df["neighbor_id"].isin(train_grids)
+    ]
+    nb_test = neighbors_df.loc[
+        neighbors_df["grid_id"].isin(test_grids) & neighbors_df["neighbor_id"].isin(test_grids)
+    ]
+
+    train_trans = clim_train.transform_panel(train_panel_raw, nb_train)
+    test_trans = clim_test_hist.transform_panel(test_panel_scope, nb_test)
+
+    train_sup = build_direct_horizon_table(train_trans, horizon=horizon, target_col=target_col)
+    test_sup = build_direct_horizon_table(test_trans, horizon=horizon, target_col=target_col)
+
+    train_df = train_sup.loc[train_sup["target_year_month"] <= origin_cutoff].reset_index(drop=True)
+    test_df = test_sup.loc[
+        (test_sup["target_year_month"] >= test_start) & (test_sup["target_year_month"] <= test_end)
+    ].reset_index(drop=True)
+
+    if train_df.empty or test_df.empty:
+        raise RuntimeError(
+            f"Empty spatio-temporal fold (block={test_block_id}, year={test_year}, h={horizon})."
+        )
+    if train_df["target_year_month"].max() > origin_cutoff:
+        raise AssertionError("Spatio-temporal embargo violation!")
+
+    clim_train.fit_feature_medians(train_df)
+    return train_df, test_df, clim_train
 
 
 def prepare_spatial_block_fold(

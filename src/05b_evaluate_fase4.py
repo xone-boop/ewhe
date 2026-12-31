@@ -71,6 +71,10 @@ def _attach_fold_safe_grid_zscore(
         merged["actual_raw_z_grid"] = (
             (merged["target_sm_raw"] - merged["grid_train_mean"]) / merged["grid_train_std"]
         ).astype(np.float32)
+        # Month-only seasonality baseline (train-only climatology mean standardized per grid; zero anomaly forecast)
+        merged["clim_season_z_grid"] = (
+            (merged["target_sm_clim_mean"] - merged["grid_train_mean"]) / merged["grid_train_std"]
+        ).astype(np.float32)
         parts.append(merged)
     return pd.concat(parts, ignore_index=True)
 
@@ -98,6 +102,7 @@ def _compute_viirs_evaluations(oof: pd.DataFrame, horizons: list[int]) -> tuple[
             for score_name, score_col in (
                 ("pred_drought_index_zgrid", "pred_raw_z_grid"),
                 ("pred_sm_anom_calendar", "pred_xgb_mse"),
+                ("month_only_seasonality_baseline", "clim_season_z_grid"),
             ):
                 res = compute_viirs_capture_and_lift(sub, score_col=score_col, top_frac=0.20)
                 lift_rows.append(
@@ -157,6 +162,12 @@ def _compute_viirs_evaluations(oof: pd.DataFrame, horizons: list[int]) -> tuple[
                 area_anom = float(flagged_anom.mean())
                 hs_cap_anom = float(sub.loc[flagged_anom, "target_viirs_hotspot_count"].sum()) / total_hs if total_hs > 0 else float("nan")
 
+                # Consistent probability score matching summary_metrics.csv for P15
+                prob_score = (
+                    sub["prob_xgb_mse"].to_numpy(dtype=np.float64)
+                    if (p_pct == 15 and "prob_xgb_mse" in sub.columns)
+                    else -sub["pred_xgb_mse"].to_numpy(dtype=np.float64)
+                )
                 thresh_rows.append(
                     {
                         "horizon": h,
@@ -172,7 +183,7 @@ def _compute_viirs_evaluations(oof: pd.DataFrame, horizons: list[int]) -> tuple[
                         "anom_viirs_lift": float(hs_cap_anom / area_anom) if area_anom > 0 else float("nan"),
                         "anom_drought_recall": float(recall_score(actual_anom.astype(int), flagged_anom.astype(int), zero_division=0)),
                         "anom_drought_f2": float(fbeta_score(actual_anom.astype(int), flagged_anom.astype(int), beta=2.0, zero_division=0)),
-                        "anom_pr_auc": float(average_precision_score(actual_anom.astype(int), -sub["pred_xgb_mse"]))
+                        "anom_pr_auc": float(average_precision_score(actual_anom.astype(int), prob_score))
                         if actual_anom.sum() > 0
                         else float("nan"),
                     }
