@@ -10,3 +10,7 @@
 *.parquet binary
 *.gpkg binary
 *.png binary
+outputs/prospective_2027/*.csv text eol=lf
+outputs/prospective_2027/**/*.csv text eol=lf
+*.ubj binary
+*.joblib binary

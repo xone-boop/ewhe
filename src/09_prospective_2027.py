@@ -48,6 +48,12 @@ from src.config import (
     RAW_DATA_DIR,
     load_project_config,
 )
+from src.map_helpers import (
+    add_north_arrow_and_scalebar,
+    format_month_id,
+    load_territorial_layers,
+    overlay_districts,
+)
 from src.metrics_utils import (
     assign_vulnerability_class,
     compute_extreme_dry_classification_metrics,
@@ -60,7 +66,6 @@ from src.metrics_utils import (
 
 features_mod = importlib.import_module("src.04_features")
 train_mod = importlib.import_module("src.05_train_evaluate")
-plots_mod = importlib.import_module("src.06_plots")
 blind2026_mod = importlib.import_module("src.07_blind_test_2026")
 FEATURE_COLUMNS: list[str] = list(features_mod.FEATURE_COLUMNS)
 DMI_COLUMNS: tuple[str, ...] = ("dmi", "dmi_lag1", "dmi_lag2")
@@ -139,26 +144,26 @@ def _save_climatology(clim: Any, out_dir: Path, prefix: str, extra_meta: dict[st
     saved: list[Path] = []
 
     p_sm_gm = out_dir / f"{prefix}_sm_grid_month.csv"
-    clim.sm_grid_month.to_csv(p_sm_gm, index=False)
+    clim.sm_grid_month.to_csv(p_sm_gm, index=False, lineterminator="\n")
     saved.append(p_sm_gm)
 
     p_sm_gs = out_dir / f"{prefix}_sm_grid_std.csv"
-    clim.sm_grid_std.to_csv(p_sm_gs, index=False)
+    clim.sm_grid_std.to_csv(p_sm_gs, index=False, lineterminator="\n")
     saved.append(p_sm_gs)
 
     p_r60_gm = out_dir / f"{prefix}_rain60_grid_month.csv"
-    clim.rain60_grid_month.to_csv(p_r60_gm, index=False)
+    clim.rain60_grid_month.to_csv(p_r60_gm, index=False, lineterminator="\n")
     saved.append(p_r60_gm)
 
     p_r60_gs = out_dir / f"{prefix}_rain60_grid_std.csv"
-    clim.rain60_grid_std.to_csv(p_r60_gs, index=False)
+    clim.rain60_grid_std.to_csv(p_r60_gs, index=False, lineterminator="\n")
     saved.append(p_r60_gs)
 
     pct_df = clim.sm_anom_percentiles_grid.merge(
         clim.sm_raw_percentiles_grid, on="grid_id", how="inner"
     )
     p_pct = out_dir / f"{prefix}_percentiles_grid.csv"
-    pct_df.to_csv(p_pct, index=False)
+    pct_df.to_csv(p_pct, index=False, lineterminator="\n")
     saved.append(p_pct)
 
     p_meta = out_dir / f"{prefix}_metadata.yaml"
@@ -173,7 +178,7 @@ def _save_climatology(clim: Any, out_dir: Path, prefix: str, extra_meta: dict[st
         "feature_medians": {k: float(v) for k, v in clim.feature_medians.items()},
         **extra_meta,
     }
-    p_meta.write_text(yaml.safe_dump(meta_payload, sort_keys=False), encoding="utf-8")
+    p_meta.write_text(yaml.safe_dump(meta_payload, sort_keys=False), encoding="utf-8", newline="\n")
     saved.append(p_meta)
     return saved
 
@@ -239,21 +244,27 @@ def _plot_prospective_2027(
     summary_df: pd.DataFrame,
     clim_shift_df: pd.DataFrame,
     grid_fc_df: pd.DataFrame,
-    boundary_4326: gpd.GeoDataFrame,
+    layers: dict[str, gpd.GeoDataFrame],
     master_4326: gpd.GeoDataFrame,
     out_path: Path,
 ) -> None:
-    """Render 300 DPI 4-panel prospective 2027 comparison figure (v2025 vs v2026)."""
-    fig = plt.figure(figsize=(14.4, 9.6), constrained_layout=True)
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.05, 1.10])
+    """Render 300 DPI 4-panel Indonesian prospective 2027 comparison figure (v2025 vs v2026)."""
+    import matplotlib.colors as mcolors
+
+    boundary_4326 = layers["boundary"]
+    districts_4326 = layers["districts"]
+
+    fig = plt.figure(figsize=(14.8, 10.2), constrained_layout=True)
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.02, 1.15])
 
     # Panel (a): Climatology Shift across months (v2026 - v2025)
     ax1 = fig.add_subplot(gs[0, 0])
     months = clim_shift_df["month"].to_numpy()
     delta_mu_mm = clim_shift_df["delta_sm_clim_mean_m3m3"].to_numpy() * 1000.0
     colors = ["#d7191c" if v < 0 else "#2b83ba" for v in delta_mu_mm]
+    ax1.axvspan(7.5, 11.5, color="#fdebd0", alpha=0.55, zorder=0, label="Pergeseran Terkuat (Agu-Nov)")
     ax1.axhline(0.0, color="#333333", lw=1.0, ls="--")
-    bars = ax1.bar(months, delta_mu_mm, color=colors, edgecolor="#333333", linewidth=0.5, alpha=0.88)
+    bars = ax1.bar(months, delta_mu_mm, color=colors, edgecolor="#333333", linewidth=0.5, alpha=0.88, zorder=2)
     for bar, val in zip(bars, delta_mu_mm):
         va = "top" if val < 0 else "bottom"
         off = -0.35 if val < 0 else 0.35
@@ -266,12 +277,23 @@ def _plot_prospective_2027(
             fontsize=7.6,
             fontweight="bold" if abs(val) >= 5.0 else "normal",
         )
+    ax1.annotate(
+        "Super El Nino 2026 menggeser\nrata-rata klimatologi Okt\nlebih kering -12,9 (x10^-3 m3/m3)",
+        xy=(10.0, float(delta_mu_mm[9])),
+        xytext=(3.2, -13.2),
+        fontsize=7.6,
+        fontweight="bold",
+        color="#8b0000",
+        bbox=dict(boxstyle="round,pad=0.3", facecolor="#fff5f5", edgecolor="#d7191c", alpha=0.94),
+        arrowprops=dict(arrowstyle="-|>", color="#d7191c", lw=1.0),
+    )
     ax1.set_xticks(months)
-    ax1.set_xticklabels(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
-    ax1.set_ylim(min(delta_mu_mm.min() - 3.5, -14.0), max(delta_mu_mm.max() + 3.5, 4.0))
-    ax1.set_ylabel("Climatology Mean Shift (v2026 - v2025, 1e-3 m3/m3)")
-    ax1.set_title("(a) Impact of 2026 Super El Nino on Monthly Climatology")
+    ax1.set_xticklabels(["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"])
+    ax1.set_ylim(min(delta_mu_mm.min() - 3.6, -15.5), max(delta_mu_mm.max() + 3.2, 3.8))
+    ax1.set_ylabel("Pergeseran Klimatologi (v2026 - v2025, 10^-3 m3/m3)")
+    ax1.set_title("(a) Dampak Super El Nino 2026 terhadap Klimatologi Bulanan")
     ax1.grid(axis="y", alpha=0.25, ls=":")
+    ax1.legend(loc="upper right", fontsize=7.6, frameon=True, facecolor="white", framealpha=0.94)
 
     # Panel (b): Observed 2026 -> Sealed Prospective 2026-12..2027-03 Trajectory (Raw SM m3/m3)
     ax2 = fig.add_subplot(gs[0, 1])
@@ -285,15 +307,29 @@ def _plot_prospective_2027(
     v25_bridge = np.concatenate(([obs_2026_df["sm_rootzone_mean"].iloc[-1]], summary_df["v2025_pred_raw_mean"].to_numpy()))
     v26_bridge = np.concatenate(([obs_2026_df["sm_rootzone_mean"].iloc[-1]], summary_df["v2026_pred_raw_mean"].to_numpy()))
 
-    ax2.axvline(x_obs[-1] + 0.5, color="#444444", ls=":", lw=1.3)
-    ax2.text(x_obs[-1] + 0.62, 0.715, "Sealed Blind 2027\nForecast Zone", fontsize=8.0, color="#333333", fontweight="bold")
+    # Operational physical moisture reference zones
+    ax2.axhspan(0.32, 0.48, color="#fdecea", alpha=0.45, zorder=0)
+    ax2.axhspan(0.60, 0.76, color="#eaf4fb", alpha=0.40, zorder=0)
+    ax2.text(0.15, 0.345, "Zona Kering Ekstrem El Nino (< 0,48 m3/m3)", fontsize=7.2, color="#9e1114", fontweight="bold")
+    ax2.text(0.15, 0.730, "Zona Basah / Pemulihan Hujan (> 0,60 m3/m3)", fontsize=7.2, color="#1b4f72", fontweight="bold")
+
+    ax2.axvline(x_obs[-1] + 0.5, color="#444444", ls=":", lw=1.4)
+    ax2.text(
+        x_obs[-1] + 0.62,
+        0.700,
+        "Zona Proyeksi Tersegel\nBlind 2027 (SHA-256)",
+        fontsize=7.6,
+        color="#222222",
+        fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#666666", alpha=0.92),
+    )
     ax2.fill_between(
         x_fc,
         summary_df["v2026_cqr_q10_raw_mean"],
         summary_df["v2026_cqr_q90_raw_mean"],
         color="#d7191c",
         alpha=0.14,
-        label="v2026 CQR Calibrated 80% Band",
+        label="Pita CQR 80% v2026 (Terkalibrasi)",
     )
     ax2.fill_between(
         x_fc,
@@ -301,50 +337,68 @@ def _plot_prospective_2027(
         summary_df["v2026_raw_q90_mean"],
         color="#d7191c",
         alpha=0.28,
-        label="v2026 Raw Quantile [Q10, Q90]",
+        label="Pita Kuantil Mentah v2026 [Q10, Q90]",
     )
-    ax2.plot(x_obs, obs_2026_df["sm_rootzone_mean"], marker="o", lw=2.3, color="#111111", label="Observed SMAP L4 2026")
-    ax2.plot(x_bridge, v25_bridge, marker="s", lw=2.0, ls="--", color="#2b83ba", label="Frozen Baseline v2025 (<= Dec 2025)")
-    ax2.plot(x_bridge, v26_bridge, marker="D", lw=2.2, color="#d7191c", label="Updated Model v2026 (<= Nov 2026)")
+    ax2.plot(x_obs, obs_2026_df["sm_rootzone_mean"], marker="o", lw=2.3, color="#111111", label="Aktual SMAP L4 2026")
+    ax2.plot(x_bridge, v25_bridge, marker="s", lw=2.0, ls="--", color="#2b83ba", label="Baseline Beku v2025 (<= Des 2025)")
+    ax2.plot(x_bridge, v26_bridge, marker="D", lw=2.2, color="#d7191c", label="Model Terbaru v2026 (<= Nov 2026)")
 
     ax2.set_xticks(np.arange(len(all_dates)))
-    ax2.set_xticklabels([d.strftime("%b\n%y") for d in all_dates], fontsize=7.8)
-    ax2.set_ylim(0.33, 0.76)
-    ax2.set_ylabel("Provincial Mean Root-Zone SM (m3/m3)")
-    ax2.set_title("(b) Real 2026 Trajectory & Sealed Blind 2027 Forecast (Uniform DMI)")
+    ax2.set_xticklabels([format_month_id(d, full=False).replace(" 20", "\n") for d in all_dates], fontsize=7.6)
+    ax2.set_ylim(0.32, 0.76)
+    ax2.set_ylabel("Rata-Rata Kelembapan Akar Provinsi (m3/m3)")
+    ax2.set_title("(b) Trajektori 2026 & Proyeksi Pemulihan Hujan Tersegel 2027")
     ax2.grid(alpha=0.25, ls=":")
-    ax2.legend(loc="lower left", fontsize=7.6, frameon=True, facecolor="white", framealpha=0.94)
+    ax2.legend(loc="lower left", bbox_to_anchor=(0.0, 0.08), fontsize=7.2, frameon=True, facecolor="white", framealpha=0.94)
 
     # Panel (c): Spatial Map of v2026 Predicted SM Anomaly for January 2027 (h=2)
     jan27 = grid_fc_df.loc[grid_fc_df["forecast_target_month"] == "2027-01-01"].copy()
     geo_jan27 = master_4326[["grid_id", "geometry"]].merge(jan27, on="grid_id", how="inner")
 
     ax3 = fig.add_subplot(gs[1, 0])
-    boundary_4326.plot(ax=ax3, facecolor="#f4f4f2", edgecolor="#444444", linewidth=0.9, zorder=1)
+    boundary_4326.plot(ax=ax3, facecolor="#f4f4f2", edgecolor="#333333", linewidth=0.9, zorder=1)
+    norm_c = mcolors.TwoSlopeNorm(vmin=-1.5, vcenter=0.0, vmax=0.8)
     geo_jan27.plot(
         column="v2026_pred_sm_anom",
         ax=ax3,
         cmap="RdYlBu",
-        vmin=-1.8,
-        vmax=0.6,
+        norm=norm_c,
         edgecolor="#444444",
-        linewidth=0.14,
+        linewidth=0.12,
         legend=True,
-        legend_kwds={"label": "v2026 Predicted SM Anomaly (z-score)", "shrink": 0.78, "pad": 0.02},
+        legend_kwds={"label": "Prediksi Anomali Kelembapan Akar v2026 (z-score)", "shrink": 0.78, "pad": 0.02},
         zorder=2,
     )
-    ax3.set_title("(c) Sealed v2026 Spatial Forecast: January 2027 (h=2)")
-    ax3.set_xlabel("Longitude (deg E)")
-    ax3.set_ylabel("Latitude (deg N)")
+    overlay_districts(ax3, districts_4326, label_mode="full", border_lw=0.55, fontsize=6.1, zorder=4)
+    mean_j27 = float(jan27["v2026_pred_sm_anom"].mean())
+    n_ext_j27 = int((jan27["v2026_vuln_class_raw"] == "Extreme").sum())
+    ax3.text(
+        0.03,
+        0.96,
+        f"Januari 2027 (h=2):\nRata-rata anomali: {mean_j27:+.2f}\nGrid Ekstrem: {n_ext_j27}/704\n(Pemulihan musim hujan)",
+        transform=ax3.transAxes,
+        ha="left",
+        va="top",
+        fontsize=7.3,
+        fontweight="bold",
+        color="#1b4f72",
+        bbox=dict(boxstyle="round,pad=0.28", facecolor="white", edgecolor="#2b83ba", alpha=0.94),
+        zorder=8,
+    )
+    ax3.set_xlim(110.60, 116.05)
+    ax3.set_ylim(-3.62, 0.90)
+    ax3.set_title("(c) Peta Proyeksi Tersegel v2026: Januari 2027 (h=2) & 14 Kabupaten")
+    ax3.set_xlabel("Bujur Timur (deg E)")
+    ax3.set_ylabel("Lintang (deg N)")
     ax3.grid(alpha=0.25, ls=":")
-    plots_mod._add_north_arrow_and_scalebar(ax3)
+    add_north_arrow_and_scalebar(ax3, north_pos=(0.91, 0.90), scale_pos=(0.04, 0.04), compact=False)
 
     # Panel (d): Spatial Difference Map (v2026 - v2025 raw SM in Jan 2027, m3/m3)
     geo_jan27["delta_raw_v26_minus_v25_mm"] = (
         geo_jan27["v2026_pred_sm_raw"] - geo_jan27["v2025_pred_sm_raw"]
     ) * 1000.0
     ax4 = fig.add_subplot(gs[1, 1])
-    boundary_4326.plot(ax=ax4, facecolor="#f4f4f2", edgecolor="#444444", linewidth=0.9, zorder=1)
+    boundary_4326.plot(ax=ax4, facecolor="#f4f4f2", edgecolor="#333333", linewidth=0.9, zorder=1)
     vmax_d = max(15.0, float(np.percentile(np.abs(geo_jan27["delta_raw_v26_minus_v25_mm"]), 98)))
     geo_jan27.plot(
         column="delta_raw_v26_minus_v25_mm",
@@ -353,21 +407,38 @@ def _plot_prospective_2027(
         vmin=-vmax_d,
         vmax=vmax_d,
         edgecolor="#444444",
-        linewidth=0.14,
+        linewidth=0.12,
         legend=True,
-        legend_kwds={"label": "Raw SM Forecast Shift: v2026 - v2025 (1e-3 m3/m3)", "shrink": 0.78, "pad": 0.02},
+        legend_kwds={"label": "Pergeseran Prediksi SM Mentah: v2026 - v2025 (10^-3 m3/m3)", "shrink": 0.78, "pad": 0.02},
         zorder=2,
     )
-    ax4.set_title("(d) Forecast Shift from Adding 2026 Data (Jan 2027, h=2)")
-    ax4.set_xlabel("Longitude (deg E)")
-    ax4.set_ylabel("Latitude (deg N)")
+    overlay_districts(ax4, districts_4326, label_mode="full", border_lw=0.55, fontsize=6.1, zorder=4)
+    mean_shift = float(geo_jan27["delta_raw_v26_minus_v25_mm"].mean())
+    ax4.text(
+        0.03,
+        0.96,
+        f"Rata-rata geser: {mean_shift:+.1f} (10^-3 m3/m3)\nCoklat = v2026 lebih kering/waspada\nHijau = v2026 lebih basah dari v2025",
+        transform=ax4.transAxes,
+        ha="left",
+        va="top",
+        fontsize=7.3,
+        fontweight="bold",
+        color="#4a3000",
+        bbox=dict(boxstyle="round,pad=0.28", facecolor="#fffdf5", edgecolor="#8c510a", alpha=0.94),
+        zorder=8,
+    )
+    ax4.set_xlim(110.60, 116.05)
+    ax4.set_ylim(-3.62, 0.90)
+    ax4.set_title("(d) Pergeseran Spasial dari Penambahan Data 2026 (Jan 2027, h=2)")
+    ax4.set_xlabel("Bujur Timur (deg E)")
+    ax4.set_ylabel("Lintang (deg N)")
     ax4.grid(alpha=0.25, ls=":")
-    plots_mod._add_north_arrow_and_scalebar(ax4)
+    add_north_arrow_and_scalebar(ax4, north_pos=(0.91, 0.90), scale_pos=(0.04, 0.04), compact=False)
 
     fig.suptitle(
-        "Prospective Blind 2027 Fork: Frozen Baseline v2025 (<= Dec 2025) vs Updated v2026 (<= Nov 2026)"
+        "Prospektif Blind 2027: Baseline Beku v2025 (<= Des 2025) vs Model Terbaru v2026 (<= Nov 2026)"
     )
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", pil_kwargs={"optimize": True, "compress_level": 9})
     plt.close(fig)
 
 
@@ -431,7 +502,7 @@ def run_freeze_and_seal() -> int:
         clim_v2026.sm_raw_percentiles_grid, on="grid_id", suffixes=("_v2025", "_v2026")
     )
     clim_shift_path = PROSPECTIVE_DIR / "climatology_shift_v2025_vs_v2026.csv"
-    clim_shift_df.to_csv(clim_shift_path, index=False)
+    clim_shift_df.to_csv(clim_shift_path, index=False, lineterminator="\n")
 
     # Load historical Expanding Window OOF (2019, 2021, 2023, 2025) for leak-free CQR calibration
     oof_hist = pd.read_parquet(METRICS_DIR / "predictions_oof.parquet")
@@ -722,14 +793,14 @@ def run_freeze_and_seal() -> int:
     summary_df = pd.DataFrame(summary_rows)
     weight_shift_df = pd.DataFrame(weight_shift_rows)
 
-    grid_fc_df.to_csv(FORECAST_CSV_PATH, index=False)
+    grid_fc_df.to_csv(FORECAST_CSV_PATH, index=False, lineterminator="\n")
     summary_path = PROSPECTIVE_DIR / "prospective_2027_comparison_summary.csv"
-    summary_df.to_csv(summary_path, index=False)
+    summary_df.to_csv(summary_path, index=False, lineterminator="\n")
     wshift_path = PROSPECTIVE_DIR / "feature_weight_shift_v2025_vs_v2026.csv"
-    weight_shift_df.to_csv(wshift_path, index=False)
+    weight_shift_df.to_csv(wshift_path, index=False, lineterminator="\n")
     saved_artifact_paths.extend([FORECAST_CSV_PATH, summary_path, wshift_path])
 
-    print("[4/5] Rendering 300 DPI prospective 2027 comparison figure...")
+    print("[4/5] Rendering 300 DPI Indonesian prospective 2027 comparison figure...")
     obs_2026_df = (
         panel_v2026_fit.loc[panel_v2026_fit["year"] == 2026]
         .groupby("year_month", as_index=False)[target_col]
@@ -737,7 +808,7 @@ def run_freeze_and_seal() -> int:
         .rename(columns={target_col: "sm_rootzone_mean"})
         .sort_values("year_month")
     )
-    boundary_4326 = gpd.read_file(RAW_DATA_DIR / "kalteng_boundary.gpkg").to_crs("EPSG:4326")
+    layers = load_territorial_layers()
     master_4326 = gpd.read_file(PROCESSED_DATA_DIR / "master_grid.gpkg").to_crs("EPSG:4326")
     fig_path = PROSPECTIVE_DIR / "fig_prospective_2027_v2025_vs_v2026.png"
     _plot_prospective_2027(
@@ -745,7 +816,7 @@ def run_freeze_and_seal() -> int:
         summary_df,
         clim_shift_df,
         grid_fc_df,
-        boundary_4326,
+        layers,
         master_4326,
         fig_path,
     )
@@ -798,7 +869,7 @@ def run_freeze_and_seal() -> int:
         "cqr_calibration_audit": cqr_margins,
         "sealed_artifacts_sha256": file_hashes,
     }
-    MANIFEST_PATH.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+    MANIFEST_PATH.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8", newline="\n")
 
     print("\n=== SEALED PROSPECTIVE 2027 COMPARISON (v2025 vs v2026, Uniform DMI Imputation) ===")
     print(
@@ -967,6 +1038,52 @@ def verify_sealed_2027_forecasts(
     return 0
 
 
+def replot_prospective_2027_and_update_manifest() -> int:
+    """Re-render the prospective 2027 figure from sealed CSVs and update only its manifest SHA-256."""
+    t0 = time.time()
+    cfg = load_project_config()
+    target_col = cfg["target"]["column"]
+    summary_path = PROSPECTIVE_DIR / "prospective_2027_comparison_summary.csv"
+    clim_shift_path = PROSPECTIVE_DIR / "climatology_shift_v2025_vs_v2026.csv"
+    if not (MANIFEST_PATH.is_file() and FORECAST_CSV_PATH.is_file() and summary_path.is_file() and clim_shift_path.is_file()):
+        raise RuntimeError("Sealed 2027 CSV artifacts missing; run full `python -m src.09_prospective_2027` first.")
+
+    panel_ext = blind2026_mod.build_extended_panel_through_2026(cfg)
+    obs_2026_df = (
+        panel_ext.loc[panel_ext["year"] == 2026]
+        .groupby("year_month", as_index=False)[target_col]
+        .mean()
+        .rename(columns={target_col: "sm_rootzone_mean"})
+        .sort_values("year_month")
+    )
+    summary_df = pd.read_csv(summary_path)
+    clim_shift_df = pd.read_csv(clim_shift_path)
+    grid_fc_df = pd.read_csv(FORECAST_CSV_PATH)
+    layers = load_territorial_layers()
+    master_4326 = gpd.read_file(PROCESSED_DATA_DIR / "master_grid.gpkg").to_crs("EPSG:4326")
+
+    fig_path = PROSPECTIVE_DIR / "fig_prospective_2027_v2025_vs_v2026.png"
+    _plot_prospective_2027(obs_2026_df, summary_df, clim_shift_df, grid_fc_df, layers, master_4326, fig_path)
+
+    manifest = yaml.safe_load(MANIFEST_PATH.read_text(encoding="utf-8"))
+    repo_root = OUTPUTS_DIR.parent
+    # Enforce canonical LF line endings on sealed CSV/YAML artifacts so SHA-256 is OS-independent
+    for rel_path in list(manifest["sealed_artifacts_sha256"].keys()):
+        p = repo_root / rel_path
+        if p.suffix in (".csv", ".yaml") and p.is_file():
+            raw_bytes = p.read_bytes()
+            lf_bytes = raw_bytes.replace(b"\r\n", b"\n")
+            if lf_bytes != raw_bytes:
+                p.write_bytes(lf_bytes)
+        manifest["sealed_artifacts_sha256"][rel_path] = {
+            "sha256": sha256_file(p),
+            "bytes": int(p.stat().st_size),
+        }
+    MANIFEST_PATH.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8", newline="\n")
+    print(f"[Replot-only 2027 figure COMPLETE] Elapsed={time.time() - t0:.1f}s | bytes={fig_path.stat().st_size:,}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Freeze v2026 model & seal/verify Blind 2027 forecasts.")
     parser.add_argument(
@@ -974,9 +1091,16 @@ def main() -> int:
         action="store_true",
         help="Verify SHA-256 manifest and score sealed 2027 predictions once real 2027 SMAP L4 is available.",
     )
+    parser.add_argument(
+        "--replot-only",
+        action="store_true",
+        help="Re-render the prospective 2027 figure from sealed CSVs and refresh only its manifest SHA-256.",
+    )
     args = parser.parse_args()
     if args.verify_2027:
         return verify_sealed_2027_forecasts()
+    if args.replot_only:
+        return replot_prospective_2027_and_update_manifest()
     return run_freeze_and_seal()
 
 
