@@ -9,41 +9,41 @@
       "origin_month": "2026-11-01",
       "horizon": 1,
       "forecast_target_month": "2026-12-01",
-      "pred_sm_anom_mean": -0.8477594256401062,
-      "pred_sm_anom_p10_spatial": -1.4021477699279785,
-      "pred_sm_anom_p90_spatial": -0.35146281123161316,
-      "pred_extreme_anom_grids_le_p15": 415,
-      "note": "Prospective forecast without observed ground truth yet; trained strictly <= Dec 2025."
+      "pred_sm_anom_mean": -0.3114439845085144,
+      "pred_sm_anom_p10_spatial": -0.6994753479957581,
+      "pred_sm_anom_p90_spatial": 0.023831689730286598,
+      "pred_extreme_anom_grids_le_p15": 88,
+      "note": "Prospective forecast without observed ground truth yet; trained strictly <= origin_cutoff (pre-2026)."
     },
     {
       "origin_month": "2026-11-01",
       "horizon": 2,
       "forecast_target_month": "2027-01-01",
-      "pred_sm_anom_mean": -0.565700352191925,
-      "pred_sm_anom_p10_spatial": -0.8297451734542847,
-      "pred_sm_anom_p90_spatial": -0.33670902252197266,
-      "pred_extreme_anom_grids_le_p15": 195,
-      "note": "Prospective forecast without observed ground truth yet; trained strictly <= Dec 2025."
+      "pred_sm_anom_mean": 0.07700204104185104,
+      "pred_sm_anom_p10_spatial": -0.05967447906732559,
+      "pred_sm_anom_p90_spatial": 0.20314064621925354,
+      "pred_extreme_anom_grids_le_p15": 0,
+      "note": "Prospective forecast without observed ground truth yet; trained strictly <= origin_cutoff (pre-2026)."
     },
     {
       "origin_month": "2026-11-01",
       "horizon": 3,
       "forecast_target_month": "2027-02-01",
-      "pred_sm_anom_mean": 0.13844150304794312,
-      "pred_sm_anom_p10_spatial": 0.047593507915735245,
-      "pred_sm_anom_p90_spatial": 0.24043084681034088,
+      "pred_sm_anom_mean": 0.187537282705307,
+      "pred_sm_anom_p10_spatial": 0.10520658642053604,
+      "pred_sm_anom_p90_spatial": 0.3063982427120209,
       "pred_extreme_anom_grids_le_p15": 0,
-      "note": "Prospective forecast without observed ground truth yet; trained strictly <= Dec 2025."
+      "note": "Prospective forecast without observed ground truth yet; trained strictly <= origin_cutoff (pre-2026)."
     },
     {
       "origin_month": "2026-11-01",
       "horizon": 4,
       "forecast_target_month": "2027-03-01",
-      "pred_sm_anom_mean": 0.2984423339366913,
-      "pred_sm_anom_p10_spatial": 0.2389427125453949,
-      "pred_sm_anom_p90_spatial": 0.38590189814567566,
+      "pred_sm_anom_mean": 0.2186141461133957,
+      "pred_sm_anom_p10_spatial": 0.12717559933662415,
+      "pred_sm_anom_p90_spatial": 0.4843677878379822,
       "pred_extreme_anom_grids_le_p15": 0,
-      "note": "Prospective forecast without observed ground truth yet; trained strictly <= Dec 2025."
+      "note": "Prospective forecast without observed ground truth yet; trained strictly <= origin_cutoff (pre-2026)."
     }
   ]
 }

@@ -102,9 +102,17 @@ def main() -> int:
     )
     print(f"[1/5] Complete multi-source panel window: {panel_start.date()} .. {panel_end.date()}")
 
-    # Pre-compute causal rolling CHIRPS/ERA5/NOAA features starting from 2015-01 (no leakage!)
-    # so 2015-04 already has complete 60-day and 90-day causal histories.
-    chirps = chirps.sort_values(["grid_id", "year_month"]).reset_index(drop=True)
+    # Pre-compute causal rolling CHIRPS/ERA5/NOAA features on an explicit gap-free monthly grid
+    # starting from 2015-01 (no leakage!) so 2015-04 already has complete 60d/90d histories.
+    full_pre_months = pd.date_range(start=chirps["year_month"].min(), end=chirps["year_month"].max(), freq="MS")
+    grid_spine_pre = pd.DataFrame({"grid_id": master_grid["grid_id"].astype(str)}).merge(
+        pd.DataFrame({"year_month": full_pre_months}), how="cross"
+    )
+    chirps = (
+        grid_spine_pre.merge(chirps, on=["grid_id", "year_month"], how="left", validate="one_to_one")
+        .sort_values(["grid_id", "year_month"])
+        .reset_index(drop=True)
+    )
     chirps["rain_30d"] = chirps["rain_30d"].where(chirps["rain_30d"] >= 0.0)
     chirps["rain_60d"] = (
         chirps.groupby("grid_id")["rain_30d"]
@@ -117,7 +125,15 @@ def main() -> int:
         .astype(np.float32)
     )
 
-    era5 = era5.sort_values(["grid_id", "year_month"]).reset_index(drop=True)
+    era5_months = pd.date_range(start=era5["year_month"].min(), end=era5["year_month"].max(), freq="MS")
+    era5_spine = pd.DataFrame({"grid_id": master_grid["grid_id"].astype(str)}).merge(
+        pd.DataFrame({"year_month": era5_months}), how="cross"
+    )
+    era5 = (
+        era5_spine.merge(era5, on=["grid_id", "year_month"], how="left", validate="one_to_one")
+        .sort_values(["grid_id", "year_month"])
+        .reset_index(drop=True)
+    )
     era5["vpd_kpa"] = apply_physical_cleaning(era5[["t2m_c", "d2m_c"]])[0]["vpd_kpa"]
     era5["vpd_60d"] = (
         era5.groupby("grid_id")["vpd_kpa"]
@@ -125,7 +141,13 @@ def main() -> int:
         .astype(np.float32)
     )
 
-    noaa = noaa.sort_values("year_month").reset_index(drop=True)
+    noaa_months = pd.date_range(start=noaa["year_month"].min(), end=noaa["year_month"].max(), freq="MS")
+    noaa = (
+        pd.DataFrame({"year_month": noaa_months})
+        .merge(noaa, on="year_month", how="left", validate="one_to_one")
+        .sort_values("year_month")
+        .reset_index(drop=True)
+    )
     for col in ("oni", "dmi"):
         noaa[f"{col}_lag1"] = noaa[col].shift(1).astype(np.float32)
         noaa[f"{col}_lag2"] = noaa[col].shift(2).astype(np.float32)
@@ -296,55 +318,62 @@ def main() -> int:
         ),
     }
 
-    extreme_dry = panel_eda.loc[panel_eda["year"].isin([2019, 2023])].copy()
-    extreme_dry_season = extreme_dry.loc[extreme_dry["month"].isin([6, 7, 8, 9, 10])].copy()
+    def _evaluate_target_subset(sub_df: pd.DataFrame, suffix: str) -> dict[str, dict[str, float]]:
+        sub_dry = sub_df.loc[sub_df["month"].isin([6, 7, 8, 9, 10])].copy()
+        out_cmp: dict[str, dict[str, float]] = {}
+        for tcol in ("sm_rootzone", "sm_surface"):
+            anom_col = f"{tcol}_anom_eda"
+            zgrid_col = f"{tcol}_zgrid_eda"
+            p_all = float(sub_df[anom_col].corr(sub_df["viirs_hotspot_count"]))
+            p_log = float(sub_df[anom_col].corr(sub_df["log1p_viirs"]))
+            s_all = float(stats.spearmanr(sub_df[anom_col], sub_df["viirs_hotspot_count"]).statistic)
+            p_dry_log = float(sub_dry[anom_col].corr(sub_dry["log1p_viirs"]))
+            s_dry = float(stats.spearmanr(sub_dry[anom_col], sub_dry["viirs_hotspot_count"]).statistic)
+            p_zgrid_log = float(sub_df[zgrid_col].corr(sub_df["log1p_viirs"]))
+            s_zgrid_all = float(stats.spearmanr(sub_df[zgrid_col], sub_df["viirs_hotspot_count"]).statistic)
+            wm_cap20_all = _compute_within_month_capture_at_20(sub_df, anom_col)
+            wm_cap20_dry = _compute_within_month_capture_at_20(sub_dry, anom_col)
+            pooled_cap20_anom = _compute_pooled_capture_at_20(sub_df, anom_col)
+            pooled_cap20_zgrid = _compute_pooled_capture_at_20(sub_df, zgrid_col)
+            pooled_cap20_zgrid_dry = _compute_pooled_capture_at_20(sub_dry, zgrid_col)
+            wm_cap20_zgrid_all = _compute_within_month_capture_at_20(sub_df, zgrid_col)
+            out_cmp[tcol] = {
+                f"pearson_anom_vs_viirs_{suffix}": p_all,
+                f"pearson_anom_vs_log1p_viirs_{suffix}": p_log,
+                f"spearman_anom_vs_viirs_{suffix}": s_all,
+                f"pearson_anom_vs_log1p_viirs_dry_{suffix}": p_dry_log,
+                f"spearman_anom_vs_viirs_dry_{suffix}": s_dry,
+                f"pearson_zgrid_vs_log1p_viirs_{suffix}": p_zgrid_log,
+                f"spearman_zgrid_vs_viirs_{suffix}": s_zgrid_all,
+                f"obs_viirs_capture_at_20pct_{suffix}": wm_cap20_all,
+                f"obs_viirs_lift_at_20pct_{suffix}": wm_cap20_all / 0.20,
+                f"obs_viirs_capture_at_20pct_dry_{suffix}": wm_cap20_dry,
+                f"obs_viirs_lift_at_20pct_dry_{suffix}": wm_cap20_dry / 0.20,
+                f"obs_viirs_within_month_capture_at_20pct_anom_{suffix}": wm_cap20_all,
+                f"obs_viirs_within_month_lift_at_20pct_anom_{suffix}": wm_cap20_all / 0.20,
+                f"obs_viirs_within_month_capture_at_20pct_zgrid_{suffix}": wm_cap20_zgrid_all,
+                f"obs_viirs_within_month_lift_at_20pct_zgrid_{suffix}": wm_cap20_zgrid_all / 0.20,
+                f"obs_viirs_pooled_capture_at_20pct_anom_{suffix}": pooled_cap20_anom,
+                f"obs_viirs_pooled_lift_at_20pct_anom_{suffix}": pooled_cap20_anom / 0.20,
+                f"obs_viirs_pooled_capture_at_20pct_zgrid_{suffix}": pooled_cap20_zgrid,
+                f"obs_viirs_pooled_lift_at_20pct_zgrid_{suffix}": pooled_cap20_zgrid / 0.20,
+                f"obs_viirs_pooled_capture_at_20pct_zgrid_dry_{suffix}": pooled_cap20_zgrid_dry,
+                f"obs_viirs_pooled_lift_at_20pct_zgrid_dry_{suffix}": pooled_cap20_zgrid_dry / 0.20,
+            }
+        return out_cmp
 
-    target_comparison: dict[str, dict[str, float]] = {}
-    for target_col in ("sm_rootzone", "sm_surface"):
-        anom_col = f"{target_col}_anom_eda"
-        zgrid_col = f"{target_col}_zgrid_eda"
-        p_all = float(extreme_dry[anom_col].corr(extreme_dry["viirs_hotspot_count"]))
-        p_log = float(extreme_dry[anom_col].corr(extreme_dry["log1p_viirs"]))
-        s_all = float(stats.spearmanr(extreme_dry[anom_col], extreme_dry["viirs_hotspot_count"]).statistic)
-        p_dry_log = float(extreme_dry_season[anom_col].corr(extreme_dry_season["log1p_viirs"]))
-        s_dry = float(
-            stats.spearmanr(
-                extreme_dry_season[anom_col], extreme_dry_season["viirs_hotspot_count"]
-            ).statistic
-        )
-        p_zgrid_log = float(extreme_dry[zgrid_col].corr(extreme_dry["log1p_viirs"]))
-        s_zgrid_all = float(
-            stats.spearmanr(extreme_dry[zgrid_col], extreme_dry["viirs_hotspot_count"]).statistic
-        )
-        wm_cap20_all = _compute_within_month_capture_at_20(extreme_dry, anom_col)
-        wm_cap20_dry = _compute_within_month_capture_at_20(extreme_dry_season, anom_col)
-        pooled_cap20_anom = _compute_pooled_capture_at_20(extreme_dry, anom_col)
-        pooled_cap20_zgrid = _compute_pooled_capture_at_20(extreme_dry, zgrid_col)
-        pooled_cap20_zgrid_dry = _compute_pooled_capture_at_20(extreme_dry_season, zgrid_col)
-        wm_cap20_zgrid_all = _compute_within_month_capture_at_20(extreme_dry, zgrid_col)
-        target_comparison[target_col] = {
-            "pearson_anom_vs_viirs_2019_2023": p_all,
-            "pearson_anom_vs_log1p_viirs_2019_2023": p_log,
-            "spearman_anom_vs_viirs_2019_2023": s_all,
-            "pearson_anom_vs_log1p_viirs_dry_2019_2023": p_dry_log,
-            "spearman_anom_vs_viirs_dry_2019_2023": s_dry,
-            "pearson_zgrid_vs_log1p_viirs_2019_2023": p_zgrid_log,
-            "spearman_zgrid_vs_viirs_2019_2023": s_zgrid_all,
-            "obs_viirs_capture_at_20pct_2019_2023": wm_cap20_all,
-            "obs_viirs_lift_at_20pct_2019_2023": wm_cap20_all / 0.20,
-            "obs_viirs_capture_at_20pct_dry_2019_2023": wm_cap20_dry,
-            "obs_viirs_lift_at_20pct_dry_2019_2023": wm_cap20_dry / 0.20,
-            "obs_viirs_within_month_capture_at_20pct_anom_2019_2023": wm_cap20_all,
-            "obs_viirs_within_month_lift_at_20pct_anom_2019_2023": wm_cap20_all / 0.20,
-            "obs_viirs_within_month_capture_at_20pct_zgrid_2019_2023": wm_cap20_zgrid_all,
-            "obs_viirs_within_month_lift_at_20pct_zgrid_2019_2023": wm_cap20_zgrid_all / 0.20,
-            "obs_viirs_pooled_capture_at_20pct_anom_2019_2023": pooled_cap20_anom,
-            "obs_viirs_pooled_lift_at_20pct_anom_2019_2023": pooled_cap20_anom / 0.20,
-            "obs_viirs_pooled_capture_at_20pct_zgrid_2019_2023": pooled_cap20_zgrid,
-            "obs_viirs_pooled_lift_at_20pct_zgrid_2019_2023": pooled_cap20_zgrid / 0.20,
-            "obs_viirs_pooled_capture_at_20pct_zgrid_dry_2019_2023": pooled_cap20_zgrid_dry,
-            "obs_viirs_pooled_lift_at_20pct_zgrid_dry_2019_2023": pooled_cap20_zgrid_dry / 0.20,
-        }
+    # Strict pre-test target selection audit (2015-2018 only, zero peeking into 2019-2025 test folds!)
+    pretest_df = panel.loc[panel["year"].isin([2015, 2016, 2017, 2018])].copy()
+    pretest_df["sm_rootzone_anom_eda"] = _compute_observed_anomaly_for_eda(pretest_df, "sm_rootzone")
+    pretest_df["sm_surface_anom_eda"] = _compute_observed_anomaly_for_eda(pretest_df, "sm_surface")
+    pretest_df["sm_rootzone_zgrid_eda"] = _compute_grid_zscore(pretest_df, "sm_rootzone")
+    pretest_df["sm_surface_zgrid_eda"] = _compute_grid_zscore(pretest_df, "sm_surface")
+    pretest_df["log1p_viirs"] = np.log1p(pretest_df["viirs_hotspot_count"].astype(np.float64))
+    target_comparison_pretest = _evaluate_target_subset(pretest_df, "2015_2018")
+
+    # Secondary diagnostic reference on extreme dry years 2019 & 2023 (NOT used for target selection!)
+    extreme_dry = panel_eda.loc[panel_eda["year"].isin([2019, 2023])].copy()
+    target_comparison = _evaluate_target_subset(extreme_dry, "2019_2023")
 
     # Hard hydrological sanity gate (DATA_PIPELINE.md Section 2.C.3)
     if sanity["pearson_rain60_sm_rootzone"] <= 0 or sanity["pearson_rain60_sm_surface"] <= 0:
@@ -352,21 +381,43 @@ def main() -> int:
     if sanity["pearson_vpd_sm_rootzone"] >= 0 or sanity["pearson_vpd_sm_surface"] >= 0:
         raise RuntimeError(f"Hydrological sanity check FAILED (VPD vs SM >= 0): {sanity}")
     if (
-        target_comparison["sm_rootzone"]["spearman_anom_vs_viirs_2019_2023"] >= 0
-        or target_comparison["sm_surface"]["spearman_anom_vs_viirs_2019_2023"] >= 0
+        target_comparison_pretest["sm_rootzone"]["spearman_anom_vs_viirs_2015_2018"] >= 0
+        or target_comparison_pretest["sm_surface"]["spearman_anom_vs_viirs_2015_2018"] >= 0
     ):
         raise RuntimeError(
-            f"Hydrological sanity check FAILED (SM_anom vs VIIRS >= 0): {target_comparison}"
+            f"Hydrological sanity check FAILED (pre-test SM_anom vs VIIRS >= 0): {target_comparison_pretest}"
         )
 
-    # Objective empirical target lock: select stronger negative alignment with VIIRS in 2019 & 2023
-    rz_score = abs(target_comparison["sm_rootzone"]["spearman_anom_vs_viirs_dry_2019_2023"]) + abs(
-        target_comparison["sm_rootzone"]["pearson_anom_vs_log1p_viirs_dry_2019_2023"]
+    # Leak-free empirical target lock: select strictly from pre-test period 2015-2018 (Super El Nino 2015)
+    rz_score = abs(
+        target_comparison_pretest["sm_rootzone"]["spearman_anom_vs_viirs_dry_2015_2018"]
+    ) + abs(
+        target_comparison_pretest["sm_rootzone"]["pearson_anom_vs_log1p_viirs_dry_2015_2018"]
     )
-    sf_score = abs(target_comparison["sm_surface"]["spearman_anom_vs_viirs_dry_2019_2023"]) + abs(
-        target_comparison["sm_surface"]["pearson_anom_vs_log1p_viirs_dry_2019_2023"]
+    sf_score = abs(
+        target_comparison_pretest["sm_surface"]["spearman_anom_vs_viirs_dry_2015_2018"]
+    ) + abs(
+        target_comparison_pretest["sm_surface"]["pearson_anom_vs_log1p_viirs_dry_2015_2018"]
     )
     recommended_target = "sm_rootzone" if rz_score >= sf_score else "sm_surface"
+
+    # Neighbor graph degree audit (explicitly count isolated degree-0 grids)
+    neighbors_path = PROCESSED_DATA_DIR / "grid_neighbors.parquet"
+    neighbor_audit: dict[str, object] = {}
+    if neighbors_path.is_file():
+        nb_df = pd.read_parquet(neighbors_path)
+        deg = nb_df.groupby("grid_id").size()
+        all_gids = set(panel["grid_id"].astype(str).unique())
+        connected_gids = set(deg.index.astype(str))
+        isolated = sorted(all_gids - connected_gids)
+        neighbor_audit = {
+            "total_directed_edges": int(len(nb_df)),
+            "connected_grids": int(len(connected_gids)),
+            "isolated_zero_neighbor_grids": isolated,
+            "n_isolated_grids": int(len(isolated)),
+            "mean_degree_all_grids": float(len(nb_df) / len(all_gids)),
+            "mean_degree_connected_grids": float(deg.mean()),
+        }
 
     # Annual hotspot summary for transparency
     annual_hs = (
@@ -394,6 +445,9 @@ def main() -> int:
             "within_month_capture": "Pure spatial ranking: top-20% driest grids selected separately inside each month.",
             "pooled_capture": "Spatio-temporal ranking: top-20% driest grid-months selected pooled across all months in 2019 & 2023.",
         },
+        "neighbor_graph_audit": neighbor_audit,
+        "target_selection_basis": "pretest_2015_2018_only (zero peeking into 2019-2025 test folds)",
+        "target_comparison_pretest_2015_2018": target_comparison_pretest,
         "target_comparison_2019_2023": target_comparison,
         "recommended_primary_target": recommended_target,
     }
