@@ -1,0 +1,119 @@
+target_col: sm_rootzone
+sm_global_std_fallback: 0.07201135377900689
+rain60_global_std_fallback: 185.48468017578125
+sm_month_fallback:
+- month: 1
+  sm_fb_mean: 0.6125410757958889
+- month: 2
+  sm_fb_mean: 0.6132928406076952
+- month: 3
+  sm_fb_mean: 0.616334508053866
+- month: 4
+  sm_fb_mean: 0.6156366732717619
+- month: 5
+  sm_fb_mean: 0.6089554871441303
+- month: 6
+  sm_fb_mean: 0.5949249998004895
+- month: 7
+  sm_fb_mean: 0.5705746757841111
+- month: 8
+  sm_fb_mean: 0.5282925166375758
+- month: 9
+  sm_fb_mean: 0.5120658173221851
+- month: 10
+  sm_fb_mean: 0.5141647420477415
+- month: 11
+  sm_fb_mean: 0.5444469788018261
+- month: 12
+  sm_fb_mean: 0.5987462802647713
+rain60_month_fallback:
+- month: 1
+  rain60_fb_mean: 637.9791870117188
+- month: 2
+  rain60_fb_mean: 619.704833984375
+- month: 3
+  rain60_fb_mean: 650.3698120117188
+- month: 4
+  rain60_fb_mean: 636.8756713867188
+- month: 5
+  rain60_fb_mean: 596.587646484375
+- month: 6
+  rain60_fb_mean: 500.32244873046875
+- month: 7
+  rain60_fb_mean: 356.26708984375
+- month: 8
+  rain60_fb_mean: 296.7951354980469
+- month: 9
+  rain60_fb_mean: 303.19781494140625
+- month: 10
+  rain60_fb_mean: 367.0198059082031
+- month: 11
+  rain60_fb_mean: 503.09991455078125
+- month: 12
+  rain60_fb_mean: 622.3424072265625
+sm_anom_percentiles_global:
+  anom_p10: -1.1292823553085327
+  anom_p15: -0.7914943337440492
+  anom_p20: -0.5266024112701416
+  anom_p40: 0.0017469867365434925
+sm_raw_percentiles_global:
+  raw_p10: 0.15034199953079225
+  raw_p15: 0.17125614210963247
+  raw_p20: 0.18750495314598084
+  raw_p40: 0.43967773318290715
+feature_medians:
+  sm_lag0: 0.6388258337974548
+  sm_lag1: 0.6473668813705444
+  sm_lag2: 0.6554434299468994
+  sm_anom_lag0: 0.09953118860721588
+  sm_delta_1m: -0.002237454056739807
+  nb_sm_anom_lag0: 0.10048359632492065
+  nb_rain_30d: 267.4329833984375
+  rain_30d: 266.8027077263246
+  rain_60d: 549.0028076171875
+  rain_90d: 818.859619140625
+  dry_days_30d: 11.0
+  rain_anom_60d: -0.004678153432905674
+  t2m_c: 26.516766293843602
+  vpd_kpa: 0.4845021963119507
+  vpd_60d: 0.4874287247657776
+  peat_fraction: 1.0
+  peat_thickness_cm: 257.0032849029258
+  oni: -0.02
+  oni_lag1: -0.019999999552965164
+  oni_lag2: -0.019999999552965164
+  dmi: 0.1215
+  dmi_lag1: 0.12200000137090683
+  dmi_lag2: 0.12150000035762787
+  month_sin: -2.4492937051703357e-16
+  month_cos: -1.8369701465288538e-16
+  inter_rain_anom_peat: -0.0034276654478162527
+  inter_vpd_rain_ratio: 0.0018180434126406908
+train_window: 2015-04-01 .. 2026-11-01
+n_months_train: 140
+n_grids: 704
+mean_grid_std_v2025: 0.06403475919962485
+mean_grid_std_v2026: 0.06864104203737999
+mean_raw_p15_v2025: 0.5195945985509421
+mean_raw_p15_v2026: 0.5048962891630997
+cqr_calibration:
+  h1:
+    qhat_pre2026_oof_2019_2025: 0.213439
+    blind_2026_raw_cov80: 0.602
+    blind_2026_cqr_cov80: 0.7962
+    qhat_v2026_oof_2019_2026: 0.214349
+  h2:
+    qhat_pre2026_oof_2019_2025: 0.404404
+    blind_2026_raw_cov80: 0.4605
+    blind_2026_cqr_cov80: 0.7643
+    qhat_v2026_oof_2019_2026: 0.420154
+  h3:
+    qhat_pre2026_oof_2019_2025: 0.574846
+    blind_2026_raw_cov80: 0.3261
+    blind_2026_cqr_cov80: 0.7083
+    qhat_v2026_oof_2019_2026: 0.625224
+  h4:
+    qhat_pre2026_oof_2019_2025: 0.60875
+    blind_2026_raw_cov80: 0.3578
+    blind_2026_cqr_cov80: 0.7382
+    qhat_v2026_oof_2019_2026: 0.644154

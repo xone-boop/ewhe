@@ -1,0 +1,136 @@
+schema_version: '1.0'
+sealed_utc: '2026-12-31T01:21:15Z'
+experiment_branch: exp/model-2026-blind-2027
+baseline_reference:
+  branch: main
+  train_window: 2015-04-01 .. 2025-12-01
+  blind_test_1_status: VERIFIED on real 2026-01 .. 2026-11 (h=1 R2=+0.693, SS_clim=+0.853)
+v2026_frozen_model:
+  train_window: 2015-04-01 .. 2026-11-01
+  origin_month: '2026-11-01'
+  sealed_forecast_months:
+  - '2026-12-01'
+  - '2027-01-01'
+  - '2027-02-01'
+  - '2027-03-01'
+  n_grids: 704
+  n_forecast_rows: 2816
+  ground_truth_2027_status: PENDING_OBSERVATION (2027 satellite observations not yet
+    published; zero synthetic fallback)
+  how_to_verify_in_2027: 'After re-extracting real 2027 SMAP L4 data via src.02_gee_extract,
+    run: python -m src.09_prospective_2027 --verify-2027'
+cqr_calibration_audit:
+  h1:
+    qhat_pre2026_oof_2019_2025: 0.213439
+    blind_2026_raw_cov80: 0.602
+    blind_2026_cqr_cov80: 0.7962
+    qhat_v2026_oof_2019_2026: 0.214349
+  h2:
+    qhat_pre2026_oof_2019_2025: 0.404404
+    blind_2026_raw_cov80: 0.4605
+    blind_2026_cqr_cov80: 0.7643
+    qhat_v2026_oof_2019_2026: 0.420154
+  h3:
+    qhat_pre2026_oof_2019_2025: 0.574846
+    blind_2026_raw_cov80: 0.3261
+    blind_2026_cqr_cov80: 0.7083
+    qhat_v2026_oof_2019_2026: 0.625224
+  h4:
+    qhat_pre2026_oof_2019_2025: 0.60875
+    blind_2026_raw_cov80: 0.3578
+    blind_2026_cqr_cov80: 0.7382
+    qhat_v2026_oof_2019_2026: 0.644154
+sealed_artifacts_sha256:
+  outputs/prospective_2027/climatology_shift_v2025_vs_v2026.csv:
+    sha256: 43a6eb030646a4f7b756cc5be8ad5d647a29ae0c12f4c9ae9efbdad9da42ac91
+    bytes: 1338
+  outputs/prospective_2027/feature_weight_shift_v2025_vs_v2026.csv:
+    sha256: 333aedafef584522850e9da52b07a11a634f110d99aacbaa7a5fdb92554df077
+    bytes: 8423
+  outputs/prospective_2027/fig_prospective_2027_v2025_vs_v2026.png:
+    sha256: d844a9a3174415f626ea36c231742f53c1a4c7bd401027cd072f3745df70b7a3
+    bytes: 783870
+  outputs/prospective_2027/models_v2026/climatology_v2026_metadata.yaml:
+    sha256: 191a1cfead7d7a7b46d968451c90038b68f384a018f2d3a6a7d71f97dbc0973d
+    bytes: 3411
+  outputs/prospective_2027/models_v2026/climatology_v2026_percentiles_grid.csv:
+    sha256: 0487559a343826c555ac034d7d33b279b0e962329670c0a48a33baf2dfee1c36
+    bytes: 121360
+  outputs/prospective_2027/models_v2026/climatology_v2026_rain60_grid_month.csv:
+    sha256: 0773a8edcb44ab793619f4a62ee1a4788cc58c6be81340c2bcee940f656653e1
+    bytes: 225760
+  outputs/prospective_2027/models_v2026/climatology_v2026_rain60_grid_std.csv:
+    sha256: 41ee5b4fe9c8eca1e940d5441367c89d169d907f121ebbfe9bd750e09694cc3a
+    bytes: 17508
+  outputs/prospective_2027/models_v2026/climatology_v2026_sm_grid_month.csv:
+    sha256: de3bbe28635ae8b658d470d04eac5c2130a0415ed5af1c514689652773e72aa2
+    bytes: 307870
+  outputs/prospective_2027/models_v2026/climatology_v2026_sm_grid_std.csv:
+    sha256: fd6d95e202f9aadb33a416e9425ade960546a6c1f0732a49dc3e97d7d1afb712
+    bytes: 24112
+  outputs/prospective_2027/models_v2026/ridge_h1.joblib:
+    sha256: d8e453f365e8c3bbe431d35066f5e0948713942b95ff0688aa9078ec7cc8296d
+    bytes: 1923
+  outputs/prospective_2027/models_v2026/ridge_h2.joblib:
+    sha256: bf1cb4141919db8a6e7d8c8873108d2fc8f7997bec90b687e79aa3421adb7163
+    bytes: 1901
+  outputs/prospective_2027/models_v2026/ridge_h3.joblib:
+    sha256: 69368b55a3a911e74071eb55b3027e5e83158a9b8988bce426a2e8ecf1a7fd61
+    bytes: 1929
+  outputs/prospective_2027/models_v2026/ridge_h4.joblib:
+    sha256: b71e2366c833081cf08c1fe06ad13e50e16c0b7350a795a41a8faaf50572bf69
+    bytes: 1923
+  outputs/prospective_2027/models_v2026/xgb_mse_h1.ubj:
+    sha256: a9f819c62221e9fcd56206fccd1c5ae4fe267891d5270a04f5865214a5a5cd11
+    bytes: 441461
+  outputs/prospective_2027/models_v2026/xgb_mse_h2.ubj:
+    sha256: b15c4439334e63577f02a56efbea207e999bff15097406a0428d1152532d92d1
+    bytes: 438672
+  outputs/prospective_2027/models_v2026/xgb_mse_h3.ubj:
+    sha256: 2a47138c3b109b2e0b5313f2a65240954f6aa4a430629ad12c0e1c91a9c4af28
+    bytes: 438536
+  outputs/prospective_2027/models_v2026/xgb_mse_h4.ubj:
+    sha256: 9bd961e099369e04485a9f4bd2e02b2e085180e7407c39cf4b1e7cfde4cd5b39
+    bytes: 440303
+  outputs/prospective_2027/models_v2026/xgb_q10_h1.ubj:
+    sha256: 52ba2d1278b5bbaba1f982d62da074b472afcf317fe940ac12baba8c5afe7d61
+    bytes: 377458
+  outputs/prospective_2027/models_v2026/xgb_q10_h2.ubj:
+    sha256: e84274819ced04e54b006d43dbe2f592a401800a61cdae47ec3c79f6b4c742ae
+    bytes: 376846
+  outputs/prospective_2027/models_v2026/xgb_q10_h3.ubj:
+    sha256: 4bbbfaeaefb9c0eb1509bc45c7effec0b31c3a2e8719ef20ed5a5eeaa0a4930c
+    bytes: 374262
+  outputs/prospective_2027/models_v2026/xgb_q10_h4.ubj:
+    sha256: 05bef57be09464ae3ec8230dc1ad7e00ed41927670fb85992b441464ab00d05e
+    bytes: 373514
+  outputs/prospective_2027/models_v2026/xgb_q50_h1.ubj:
+    sha256: 5449fd24eea3eab4eddfc8e7fd052b4673f0af116ef0f3d535bc7d6823de3231
+    bytes: 376846
+  outputs/prospective_2027/models_v2026/xgb_q50_h2.ubj:
+    sha256: e95c8675ab73bbb7851dcb5359e20ee2b1982c64d69a925659c232fb285e8b59
+    bytes: 374194
+  outputs/prospective_2027/models_v2026/xgb_q50_h3.ubj:
+    sha256: 23e81741c0d6f664f8413621e269a385557edf9d6dc06cbddbf340cb9cc2ec55
+    bytes: 372495
+  outputs/prospective_2027/models_v2026/xgb_q50_h4.ubj:
+    sha256: 59e5a17973778606037fca848b7c61aaca5a56f86ce6fd68dcdf52d388753900
+    bytes: 370863
+  outputs/prospective_2027/models_v2026/xgb_q90_h1.ubj:
+    sha256: 6c4bbde0fc5c34107c93590ef04a41686b5003857e6e0f96620ae567f3fe637a
+    bytes: 377117
+  outputs/prospective_2027/models_v2026/xgb_q90_h2.ubj:
+    sha256: 1e5a7c633fe41ece675e8cbd0f2cfcd2a8260d14d36bdff74d4376ffc050e11b
+    bytes: 377321
+  outputs/prospective_2027/models_v2026/xgb_q90_h3.ubj:
+    sha256: ce6da208c54d2df6bff188349e9ce666030cd6083491bedd3c82a8b1b0044983
+    bytes: 377321
+  outputs/prospective_2027/models_v2026/xgb_q90_h4.ubj:
+    sha256: 18adbed0df7a63bff3baea4e6a1f95b2b8dd98f1cfecfaa511076c99b5627cbc
+    bytes: 375554
+  outputs/prospective_2027/prospective_2027_comparison_summary.csv:
+    sha256: 0fc474c281fdd2dfafbf252990ffcf2b4f671c7ef1800e79ebf5e1fdec417e58
+    bytes: 1551
+  outputs/prospective_2027/sealed_blind_2027_grid_forecasts.csv:
+    sha256: c3867f5930db0fe7ea2efe7fb47de6af66bc99d658c8da1d106f386dc0c46d18
+    bytes: 700686
