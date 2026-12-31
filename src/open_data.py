@@ -16,6 +16,7 @@ import requests
 NOAA_ONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
 NOAA_DMI_URL = "https://psl.noaa.gov/gcos_wgsp/Timeseries/Data/dmi.had.long.data"
 GADM_IDN_L1_ZIP_URL = "https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_IDN_1.json.zip"
+GADM_IDN_L2_ZIP_URL = "https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_IDN_2.json.zip"
 FIRMS_VIIRS_SNPP_URL_TEMPLATE = (
     "https://firms.modaps.eosdis.nasa.gov/data/country/viirs-snpp/{year}/"
     "viirs-snpp_{year}_Indonesia.csv"
@@ -197,6 +198,64 @@ def extract_kalteng_boundary(gadm_zip_path: Path, out_gpkg: Path) -> gpd.GeoData
     out_gpkg.parent.mkdir(parents=True, exist_ok=True)
     kalteng.to_file(out_gpkg, driver="GPKG")
     return kalteng
+
+
+def _pretty_gadm_name(raw_name: str) -> str:
+    """Insert readable spaces in GADM CamelCase district names (e.g. PulangPisau -> Pulang Pisau)."""
+    import re
+
+    spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(raw_name).strip())
+    return re.sub(r"\s+", " ", spaced).strip()
+
+
+def extract_kalimantan_provinces(gadm_l1_zip_path: Path, out_gpkg: Path) -> gpd.GeoDataFrame:
+    """Extract all 5 Indonesian Kalimantan provinces from GADM 4.1 Level 1 zip for inset maps."""
+    if not gadm_l1_zip_path.is_file():
+        raise FileNotFoundError(f"GADM Level 1 zip not found: {gadm_l1_zip_path}")
+
+    with zipfile.ZipFile(gadm_l1_zip_path, "r") as zf:
+        json_names = [name for name in zf.namelist() if name.lower().endswith(".json")]
+        if not json_names:
+            raise RuntimeError(f"No JSON file found inside {gadm_l1_zip_path}")
+        raw_bytes = zf.read(json_names[0])
+
+    gdf = gpd.read_file(io.BytesIO(raw_bytes))
+    gdf = gdf.set_crs("EPSG:4326") if gdf.crs is None else gdf.to_crs("EPSG:4326")
+    kal = gdf.loc[gdf["NAME_1"].astype(str).str.lower().str.contains("kalimantan")].copy()
+    if len(kal) < 4:
+        raise RuntimeError(f"Expected Indonesian Kalimantan provinces in GADM L1, got {len(kal)}")
+    kal["province_name"] = kal["NAME_1"].map(_pretty_gadm_name)
+    kal["geometry"] = kal.geometry.make_valid()
+    out_gpkg.parent.mkdir(parents=True, exist_ok=True)
+    kal[["NAME_1", "province_name", "geometry"]].to_file(out_gpkg, driver="GPKG")
+    return kal
+
+
+def extract_kalteng_districts(gadm_l2_zip_path: Path, out_gpkg: Path) -> gpd.GeoDataFrame:
+    """Extract all official Central Kalimantan kabupaten/kota polygons from GADM 4.1 Level 2 zip."""
+    if not gadm_l2_zip_path.is_file():
+        raise FileNotFoundError(f"GADM Level 2 zip not found: {gadm_l2_zip_path}")
+
+    with zipfile.ZipFile(gadm_l2_zip_path, "r") as zf:
+        json_names = [name for name in zf.namelist() if name.lower().endswith(".json")]
+        if not json_names:
+            raise RuntimeError(f"No JSON file found inside {gadm_l2_zip_path}")
+        raw_bytes = zf.read(json_names[0])
+
+    gdf = gpd.read_file(io.BytesIO(raw_bytes))
+    gdf = gdf.set_crs("EPSG:4326") if gdf.crs is None else gdf.to_crs("EPSG:4326")
+
+    norm_l1 = gdf["NAME_1"].astype(str).str.replace(" ", "", regex=False).str.lower()
+    districts = gdf.loc[norm_l1 == "kalimantantengah"].copy()
+    if len(districts) < 10:
+        raise RuntimeError(f"Expected ~14 Central Kalimantan districts in GADM L2, got {len(districts)}")
+
+    districts["district_name"] = districts["NAME_2"].map(_pretty_gadm_name)
+    districts["geometry"] = districts.geometry.make_valid()
+    out_gpkg.parent.mkdir(parents=True, exist_ok=True)
+    keep_cols = [c for c in ("NAME_1", "NAME_2", "TYPE_2", "district_name", "geometry") if c in districts.columns]
+    districts[keep_cols].to_file(out_gpkg, driver="GPKG")
+    return districts
 
 
 def download_firms_viirs_kalteng(
