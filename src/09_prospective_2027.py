@@ -4,6 +4,13 @@ Preserves the frozen v2025 baseline (trained <= 2025-12, verified on Blind 2026 
 for head-to-head comparison while creating a new v2026 production model incorporating the
 real 2026 Super El Nino observations and updated 2015-2026 climatology statistics.
 
+Audit hardening applied:
+- Uniform train-median DMI imputation (`uniform_train_median_dmi`) for BOTH v2025 and v2026
+  to prevent missingness-regime confounding (`dmi=NaN` in Jun-Nov 2026 == Super El Nino).
+- Symmetric train-calibrated residual probabilities (`gaussian_exceedance_prob`) and
+  scale-invariant physical CQR coverage for head-to-head v2025 vs v2026 scoring.
+- Complete `mse_persistence` and `time_index` arguments in `verify_sealed_2027_forecasts()`.
+
 Usage:
     python -m src.09_prospective_2027               # Train, freeze weights/stats, and seal 2027 forecast
     python -m src.09_prospective_2027 --verify-2027 # Verify SHA-256 manifest & score against real 2027 SMAP L4
@@ -47,6 +54,7 @@ from src.metrics_utils import (
     compute_quantile_metrics,
     compute_regression_metrics,
     enforce_non_crossing_quantiles,
+    gaussian_exceedance_prob,
     quantile_exceedance_prob,
 )
 
@@ -55,6 +63,7 @@ train_mod = importlib.import_module("src.05_train_evaluate")
 plots_mod = importlib.import_module("src.06_plots")
 blind2026_mod = importlib.import_module("src.07_blind_test_2026")
 FEATURE_COLUMNS: list[str] = list(features_mod.FEATURE_COLUMNS)
+DMI_COLUMNS: tuple[str, ...] = ("dmi", "dmi_lag1", "dmi_lag2")
 
 PROSPECTIVE_DIR = OUTPUTS_DIR / "prospective_2027"
 MODELS_V2026_DIR = PROSPECTIVE_DIR / "models_v2026"
@@ -79,6 +88,49 @@ def _conformal_qhat(y_true: np.ndarray, q_low: np.ndarray, q_high: np.ndarray, a
         return 0.0
     level = min(1.0, ((1.0 - alpha) * (n + 1)) / n)
     return float(np.quantile(scores, level, method="higher"))
+
+
+def _fit_dmi_medians(train_df: pd.DataFrame) -> dict[str, float]:
+    """Fit observed non-NaN DMI medians strictly inside the training table."""
+    medians: dict[str, float] = {}
+    for col in DMI_COLUMNS:
+        med = float(train_df[col].dropna().median())
+        if not np.isfinite(med):
+            raise RuntimeError(f"DMI column {col} has no finite training observations.")
+        medians[col] = med
+    return medians
+
+
+def apply_dmi_medians(df: pd.DataFrame, dmi_medians: dict[str, float]) -> pd.DataFrame:
+    """Uniformly impute missing DMI columns with frozen train-set medians."""
+    out = df.copy()
+    for col, med in dmi_medians.items():
+        out[col] = out[col].fillna(med).astype(np.float32)
+    return out
+
+
+def _estimate_xgb_mse_sigma_cal(train_df: pd.DataFrame, random_seed: int) -> float:
+    """Estimate out-of-sample residual std strictly inside train_df via chronological 80/20 split."""
+    months = np.sort(train_df["target_year_month"].unique())
+    if len(months) < 10:
+        return float(max(np.std(train_df["target_sm_anom"].to_numpy(dtype=np.float64)), 0.15))
+
+    split_idx = max(6, int(round(len(months) * 0.80)))
+    split_ym = pd.Timestamp(months[split_idx])
+    sub_tr = train_df.loc[train_df["target_year_month"] < split_ym]
+    sub_va = train_df.loc[train_df["target_year_month"] >= split_ym]
+    if sub_tr.empty or sub_va.empty:
+        return float(max(np.std(train_df["target_sm_anom"].to_numpy(dtype=np.float64)), 0.15))
+
+    X_st = sub_tr[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
+    y_st = sub_tr["target_sm_anom"].to_numpy(dtype=np.float64)
+    X_sv = sub_va[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
+    y_sv = sub_va["target_sm_anom"].to_numpy(dtype=np.float64)
+
+    cal_model = train_mod._make_xgb_mse(random_seed)
+    cal_model.fit(X_st, y_st)
+    resid = y_sv - cal_model.predict(X_sv).astype(np.float64)
+    return float(max(np.sqrt(np.mean(resid**2)), 0.15))
 
 
 def _save_climatology(clim: Any, out_dir: Path, prefix: str, extra_meta: dict[str, Any]) -> list[Path]:
@@ -127,7 +179,7 @@ def _save_climatology(clim: Any, out_dir: Path, prefix: str, extra_meta: dict[st
 
 
 def _fit_horizon_bundle(train_df: pd.DataFrame, random_seed: int) -> dict[str, Any]:
-    """Fit XGBoost MSE, XGBoost Quantile (Q10/Q50/Q90), and Ridge on train_df."""
+    """Fit XGBoost MSE, XGBoost Quantile (Q10/Q50/Q90), and Ridge on DMI-imputed train_df."""
     X_tr = train_df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
     y_tr = train_df["target_sm_anom"].to_numpy(dtype=np.float64)
 
@@ -191,7 +243,7 @@ def _plot_prospective_2027(
     master_4326: gpd.GeoDataFrame,
     out_path: Path,
 ) -> None:
-    """Render 300 DPI 3-panel prospective 2027 comparison figure (v2025 vs v2026)."""
+    """Render 300 DPI 4-panel prospective 2027 comparison figure (v2025 vs v2026)."""
     fig = plt.figure(figsize=(14.4, 9.6), constrained_layout=True)
     gs = fig.add_gridspec(2, 2, height_ratios=[1.05, 1.10])
 
@@ -259,7 +311,7 @@ def _plot_prospective_2027(
     ax2.set_xticklabels([d.strftime("%b\n%y") for d in all_dates], fontsize=7.8)
     ax2.set_ylim(0.33, 0.76)
     ax2.set_ylabel("Provincial Mean Root-Zone SM (m3/m3)")
-    ax2.set_title("(b) Real 2026 Trajectory & Sealed Blind 2027 Forecast (m3/m3)")
+    ax2.set_title("(b) Real 2026 Trajectory & Sealed Blind 2027 Forecast (Uniform DMI)")
     ax2.grid(alpha=0.25, ls=":")
     ax2.legend(loc="lower left", fontsize=7.6, frameon=True, facecolor="white", framealpha=0.94)
 
@@ -344,7 +396,6 @@ def run_freeze_and_seal() -> int:
         f"range={base_panel['year_month'].min().date()}..{latest_real_month.date()}"
     )
 
-    # Fit v2025 climatology strictly <= 2025-12 (old frozen baseline) and v2026 strictly <= latest_real_month (<= 2026-11)
     cutoff_v2025 = pd.Timestamp("2025-12-01")
     cutoff_v2026 = min(latest_real_month, pd.Timestamp("2026-12-01"))
 
@@ -385,30 +436,48 @@ def run_freeze_and_seal() -> int:
     # Load historical Expanding Window OOF (2019, 2021, 2023, 2025) for leak-free CQR calibration
     oof_hist = pd.read_parquet(METRICS_DIR / "predictions_oof.parquet")
 
-    trans_v2025 = clim_v2025.transform_panel(panel_v2026_fit, neighbors)
     trans_v2026 = clim_v2026.transform_panel(panel_v2026_fit, neighbors)
+    origin_v2026_raw = (
+        trans_v2026.loc[trans_v2026["year_month"] == cutoff_v2026]
+        .sort_values("grid_id")
+        .reset_index(drop=True)
+    )
+    assert len(origin_v2026_raw) == 704
 
-    origin_v2025 = trans_v2025.loc[trans_v2025["year_month"] == cutoff_v2026].sort_values("grid_id").reset_index(drop=True)
-    origin_v2026 = trans_v2026.loc[trans_v2026["year_month"] == cutoff_v2026].sort_values("grid_id").reset_index(drop=True)
-    assert len(origin_v2025) == len(origin_v2026) == 704
-
-    print("[2/5] Training & freezing v2026 model weights (h=1..4) and CQR conformal margins...")
+    print("[2/5] Training & freezing v2026 model weights (h=1..4, uniform DMI imputation) and CQR margins...")
     saved_artifact_paths: list[Path] = [clim_shift_path]
     cqr_margins: dict[str, dict[str, float]] = {}
+    dmi_medians_by_h: dict[str, dict[str, float]] = {}
     summary_rows: list[dict[str, object]] = []
     grid_forecast_parts: list[pd.DataFrame] = []
     weight_shift_rows: list[dict[str, object]] = []
 
     for h in horizons:
-        # 1) Old Baseline v2025 (strictly <= 2025-12 with h-month embargo, identical to Blind Test #1)
-        tr_v25, te_2026_v25, _ = features_mod.prepare_expanding_window_fold(
+        # 1) Old Baseline v2025 (strictly <= origin_cutoff = 2026-01 - h, identical to Blind Test #1)
+        tr_v25_raw, te_2026_v25_raw, clim_v25_h = features_mod.prepare_expanding_window_fold(
             panel_v2026_fit,
             neighbors,
             test_year=2026,
             horizon=h,
             target_col=target_col,
         )
-        assert tr_v25["target_year_month"].max() <= cutoff_v2025
+        origin_cutoff_v25 = pd.Timestamp("2026-01-01") - pd.DateOffset(months=h)
+        assert tr_v25_raw["target_year_month"].max() <= origin_cutoff_v25
+
+        dmi_med_v25 = _fit_dmi_medians(tr_v25_raw)
+        tr_v25 = apply_dmi_medians(tr_v25_raw, dmi_med_v25)
+        te_2026_v25 = apply_dmi_medians(te_2026_v25_raw, dmi_med_v25)
+
+        trans_v25_h = clim_v25_h.transform_panel(panel_v2026_fit, neighbors)
+        origin_v2025 = apply_dmi_medians(
+            trans_v25_h.loc[trans_v25_h["year_month"] == cutoff_v2026]
+            .sort_values("grid_id")
+            .reset_index(drop=True),
+            dmi_med_v25,
+        )
+        assert len(origin_v2025) == 704
+
+        sigma_cal_v25 = _estimate_xgb_mse_sigma_cal(tr_v25, random_seed=random_seed)
         bundle_v25 = _fit_horizon_bundle(tr_v25, random_seed=random_seed)
 
         # Evaluate CQR calibration proof on Blind 2026 (q_hat fitted strictly <= 2025 OOF!)
@@ -442,12 +511,22 @@ def run_freeze_and_seal() -> int:
             "qhat_v2026_oof_2019_2026": round(qhat_v2026, 6),
         }
 
-        # 2) New Updated Model v2026 (strictly <= 2026-11, all valid target pairs up through 2026-11)
+        # 2) New Updated Model v2026 (strictly <= 2026-11, uniform train-median DMI imputation -> ZERO NaN confounding)
         sup_v26 = features_mod.build_direct_horizon_table(trans_v2026, horizon=h, target_col=target_col)
-        tr_v26 = sup_v26.loc[sup_v26["target_year_month"] <= cutoff_v2026].reset_index(drop=True)
-        assert tr_v26["target_year_month"].max() <= cutoff_v2026
+        tr_v26_raw = sup_v26.loc[sup_v26["target_year_month"] <= cutoff_v2026].reset_index(drop=True)
+        assert tr_v26_raw["target_year_month"].max() <= cutoff_v2026
+
+        dmi_med_v26 = _fit_dmi_medians(tr_v26_raw)
+        dmi_medians_by_h[f"h{h}"] = {k: round(v, 6) for k, v in dmi_med_v26.items()}
+        tr_v26 = apply_dmi_medians(tr_v26_raw, dmi_med_v26)
+        origin_v2026 = apply_dmi_medians(origin_v2026_raw, dmi_med_v26)
+        assert int(tr_v26[list(DMI_COLUMNS)].isna().sum().sum()) == 0
+        assert int(origin_v2026[list(DMI_COLUMNS)].isna().sum().sum()) == 0
+
         if h == 1:
             clim_v2026.fit_feature_medians(tr_v26)
+
+        sigma_cal_v26 = _estimate_xgb_mse_sigma_cal(tr_v26, random_seed=random_seed)
         bundle_v26 = _fit_horizon_bundle(tr_v26, random_seed=random_seed)
 
         # Freeze v2026 weights to disk (compact .ubj for XGBoost + .joblib for Ridge)
@@ -486,7 +565,15 @@ def run_freeze_and_seal() -> int:
             bundle_v25["xgb_q50"].predict(X_orig_25),
             bundle_v25["xgb_q90"].predict(X_orig_25),
         )
-        p25_raw, _, _ = _reconstruct_future_raw(p25_anom, origin_v2025["grid_id"], target_month, clim_v2025)
+        p25_cqr_q10 = p25_q10 - qhat_pre2026
+        p25_cqr_q90 = p25_q90 + qhat_pre2026
+
+        p25_raw, mu25, sd25 = _reconstruct_future_raw(p25_anom, origin_v2025["grid_id"], target_month, clim_v25_h)
+        p25_q10_raw, _, _ = _reconstruct_future_raw(p25_q10, origin_v2025["grid_id"], target_month, clim_v25_h)
+        p25_q50_raw, _, _ = _reconstruct_future_raw(p25_q50, origin_v2025["grid_id"], target_month, clim_v25_h)
+        p25_q90_raw, _, _ = _reconstruct_future_raw(p25_q90, origin_v2025["grid_id"], target_month, clim_v25_h)
+        p25_cqr_q10_raw, _, _ = _reconstruct_future_raw(p25_cqr_q10, origin_v2025["grid_id"], target_month, clim_v25_h)
+        p25_cqr_q90_raw, _, _ = _reconstruct_future_raw(p25_cqr_q90, origin_v2025["grid_id"], target_month, clim_v25_h)
 
         p26_anom = bundle_v26["xgb_mse"].predict(X_orig_26).astype(np.float64)
         p26_ridge_anom = bundle_v26["ridge"].predict(X_orig_26).astype(np.float64)
@@ -500,6 +587,7 @@ def run_freeze_and_seal() -> int:
 
         p26_raw, mu26, sd26 = _reconstruct_future_raw(p26_anom, origin_v2026["grid_id"], target_month, clim_v2026)
         p26_q10_raw, _, _ = _reconstruct_future_raw(p26_q10, origin_v2026["grid_id"], target_month, clim_v2026)
+        p26_q50_raw, _, _ = _reconstruct_future_raw(p26_q50, origin_v2026["grid_id"], target_month, clim_v2026)
         p26_q90_raw, _, _ = _reconstruct_future_raw(p26_q90, origin_v2026["grid_id"], target_month, clim_v2026)
         p26_cqr_q10_raw, _, _ = _reconstruct_future_raw(p26_cqr_q10, origin_v2026["grid_id"], target_month, clim_v2026)
         p26_cqr_q90_raw, _, _ = _reconstruct_future_raw(p26_cqr_q90, origin_v2026["grid_id"], target_month, clim_v2026)
@@ -516,7 +604,13 @@ def run_freeze_and_seal() -> int:
             origin_v2026["raw_p20"].to_numpy(),
             origin_v2026["raw_p40"].to_numpy(),
         )
-        p26_prob_p15 = quantile_exceedance_prob(
+        p25_prob_res = gaussian_exceedance_prob(
+            origin_v2025["anom_p15"].to_numpy(dtype=np.float64), p25_anom, sigma_cal_v25
+        )
+        p26_prob_res = gaussian_exceedance_prob(
+            origin_v2026["anom_p15"].to_numpy(dtype=np.float64), p26_anom, sigma_cal_v26
+        )
+        p26_prob_cqr = quantile_exceedance_prob(
             origin_v2026["anom_p15"].to_numpy(dtype=np.float64), p26_cqr_q10, p26_q50, p26_cqr_q90
         )
 
@@ -526,10 +620,21 @@ def run_freeze_and_seal() -> int:
                 "horizon": h,
                 "forecast_target_month": target_ym.strftime("%Y-%m-%d"),
                 "grid_id": origin_v2026["grid_id"].to_numpy(),
+                "origin_sm_anom_v2026": origin_v2026["sm_anom_lag0"].to_numpy(dtype=np.float32),
                 "v2025_pred_sm_anom": p25_anom.astype(np.float32),
                 "v2025_pred_sm_raw": p25_raw.astype(np.float32),
                 "v2025_pred_q10_anom": p25_q10.astype(np.float32),
+                "v2025_pred_q50_anom": p25_q50.astype(np.float32),
                 "v2025_pred_q90_anom": p25_q90.astype(np.float32),
+                "v2025_pred_q10_raw": p25_q10_raw.astype(np.float32),
+                "v2025_pred_q50_raw": p25_q50_raw.astype(np.float32),
+                "v2025_pred_q90_raw": p25_q90_raw.astype(np.float32),
+                "v2025_cqr_q10_raw": p25_cqr_q10_raw.astype(np.float32),
+                "v2025_cqr_q90_raw": p25_cqr_q90_raw.astype(np.float32),
+                "v2025_sigma_cal": np.float32(sigma_cal_v25),
+                "v2025_prob_res_le_p15": p25_prob_res.astype(np.float32),
+                "v2025_target_clim_mean": mu25.astype(np.float32),
+                "v2025_target_clim_std": sd25.astype(np.float32),
                 "v2025_vuln_class_raw": v25_vuln,
                 "v2026_pred_sm_anom": p26_anom.astype(np.float32),
                 "v2026_pred_sm_raw": p26_raw.astype(np.float32),
@@ -539,7 +644,14 @@ def run_freeze_and_seal() -> int:
                 "v2026_pred_q90_anom": p26_q90.astype(np.float32),
                 "v2026_cqr_q10_anom": p26_cqr_q10.astype(np.float32),
                 "v2026_cqr_q90_anom": p26_cqr_q90.astype(np.float32),
-                "v2026_cqr_prob_le_p15": p26_prob_p15.astype(np.float32),
+                "v2026_pred_q10_raw": p26_q10_raw.astype(np.float32),
+                "v2026_pred_q50_raw": p26_q50_raw.astype(np.float32),
+                "v2026_pred_q90_raw": p26_q90_raw.astype(np.float32),
+                "v2026_cqr_q10_raw": p26_cqr_q10_raw.astype(np.float32),
+                "v2026_cqr_q90_raw": p26_cqr_q90_raw.astype(np.float32),
+                "v2026_sigma_cal": np.float32(sigma_cal_v26),
+                "v2026_prob_res_le_p15": p26_prob_res.astype(np.float32),
+                "v2026_cqr_prob_le_p15": p26_prob_cqr.astype(np.float32),
                 "v2026_vuln_class_raw": v26_vuln,
                 "v2026_target_clim_mean": mu26.astype(np.float32),
                 "v2026_target_clim_std": sd26.astype(np.float32),
@@ -555,6 +667,7 @@ def run_freeze_and_seal() -> int:
                 "origin_month": cutoff_v2026.strftime("%Y-%m-%d"),
                 "horizon": h,
                 "forecast_target_month": target_ym.strftime("%Y-%m-%d"),
+                "dmi_regime": "uniform_train_median_dmi",
                 "n_train_v2025": int(len(tr_v25)),
                 "n_train_v2026": int(len(tr_v26)),
                 "v2025_pred_anom_mean": float(np.mean(p25_anom)),
@@ -570,6 +683,8 @@ def run_freeze_and_seal() -> int:
                 "v2026_extreme_anom_grids_le_p15": int(np.sum(p26_anom <= origin_v2026["anom_p15"].to_numpy())),
                 "v2025_extreme_raw_grids": int(np.sum(v25_vuln == "Extreme")),
                 "v2026_extreme_raw_grids": int(np.sum(v26_vuln == "Extreme")),
+                "v2025_sigma_cal": float(sigma_cal_v25),
+                "v2026_sigma_cal": float(sigma_cal_v26),
                 "cqr_qhat_v2026": float(qhat_v2026),
                 "blind_2026_raw_cov80": float(raw_cov_2026),
                 "blind_2026_cqr_cov80": float(cqr_cov_2026),
@@ -582,7 +697,7 @@ def run_freeze_and_seal() -> int:
             f"Blind2026 Cov80: raw={raw_cov_2026*100:.1f}% -> CQR={cqr_cov_2026*100:.1f}% (qhat={qhat_v2026:.3f})"
         )
 
-    # Save frozen v2026 climatology stats + CQR metadata
+    # Save frozen v2026 climatology stats + CQR & DMI imputation metadata
     print("[3/5] Saving frozen v2026 climatology statistics, forecast table, and weight shift audit...")
     clim_saved = _save_climatology(
         clim_v2026,
@@ -590,6 +705,8 @@ def run_freeze_and_seal() -> int:
         prefix="climatology_v2026",
         extra_meta={
             "train_window": f"{base_panel['year_month'].min().date()} .. {cutoff_v2026.date()}",
+            "dmi_imputation_regime": "uniform_train_median_dmi",
+            "dmi_imputation_medians_by_horizon": dmi_medians_by_h,
             "n_months_train": int(panel_v2026_fit["year_month"].nunique()),
             "n_grids": int(panel_v2026_fit["grid_id"].nunique()),
             "mean_grid_std_v2025": float(std_cmp["sm_clim_std_v2025"].mean()),
@@ -644,30 +761,46 @@ def run_freeze_and_seal() -> int:
             "bytes": int(p.stat().st_size),
         }
 
+    # Pull fresh audited Blind 2026 h=1 headline dynamically from outputs/metrics/blind_test_2026_metrics.csv
+    b26_df = pd.read_csv(METRICS_DIR / "blind_test_2026_metrics.csv")
+    b26_h1 = b26_df.loc[(b26_df["horizon"] == 1) & (b26_df["model"] == "XGBoost_MSE")].iloc[0]
+
     manifest = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "sealed_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "experiment_branch": "exp/model-2026-blind-2027",
         "baseline_reference": {
             "branch": "main",
-            "train_window": "2015-04-01 .. 2025-12-01",
-            "blind_test_1_status": "VERIFIED on real 2026-01 .. 2026-11 (h=1 R2=+0.693, SS_clim=+0.853)",
+            "train_window": "2015-04-01 .. 2025-12-01 (origin_cutoff = 2026-01 - h)",
+            "dmi_imputation_regime": str(b26_h1["dmi_regime"]),
+            "blind_test_1_status": (
+                f"VERIFIED on real 2026-01 .. 2026-11 "
+                f"(h=1 XGBoost_MSE RMSE={b26_h1['rmse_anom']:.4f}, R2={b26_h1['r2_anom']:+.4f}, "
+                f"SS_clim={b26_h1['ss_climatology']:+.4f})"
+            ),
         },
         "v2026_frozen_model": {
             "train_window": f"{base_panel['year_month'].min().date()} .. {cutoff_v2026.date()}",
+            "dmi_imputation_regime": "uniform_train_median_dmi",
+            "dmi_imputation_medians_by_horizon": dmi_medians_by_h,
             "origin_month": cutoff_v2026.strftime("%Y-%m-%d"),
             "sealed_forecast_months": sorted(grid_fc_df["forecast_target_month"].unique().tolist()),
             "n_grids": 704,
             "n_forecast_rows": int(len(grid_fc_df)),
             "ground_truth_2027_status": "PENDING_OBSERVATION (2027 satellite observations not yet published; zero synthetic fallback)",
             "how_to_verify_in_2027": "After re-extracting real 2027 SMAP L4 data via src.02_gee_extract, run: python -m src.09_prospective_2027 --verify-2027",
+            "timestamping_note": (
+                "Local SHA-256 digests guarantee post-commit tamper detection. For external "
+                "anti-retroactive proof before Jan 2027, anchor this manifest commit hash on "
+                "a public Git remote / signed tag / OpenTimestamps / Zenodo archive."
+            ),
         },
         "cqr_calibration_audit": cqr_margins,
         "sealed_artifacts_sha256": file_hashes,
     }
     MANIFEST_PATH.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
 
-    print("\n=== SEALED PROSPECTIVE 2027 COMPARISON (v2025 vs v2026) ===")
+    print("\n=== SEALED PROSPECTIVE 2027 COMPARISON (v2025 vs v2026, Uniform DMI Imputation) ===")
     print(
         summary_df[
             [
@@ -690,8 +823,11 @@ def run_freeze_and_seal() -> int:
     return 0
 
 
-def verify_sealed_2027_forecasts() -> int:
-    """Verify SHA-256 manifest integrity and score sealed 2027 forecasts against real 2027 SMAP L4."""
+def verify_sealed_2027_forecasts(
+    smap_csv_path: Path | None = None,
+    out_scores_path: Path | None = None,
+) -> int:
+    """Verify SHA-256 manifest integrity and symmetrically score sealed 2027 forecasts against real SMAP L4."""
     if not MANIFEST_PATH.is_file() or not FORECAST_CSV_PATH.is_file():
         raise RuntimeError(
             "Sealed 2027 manifest or forecast CSV missing. Run `python -m src.09_prospective_2027` first."
@@ -713,7 +849,8 @@ def verify_sealed_2027_forecasts() -> int:
     print(f"[Verify 1/3] All {len(manifest['sealed_artifacts_sha256'])} sealed artifacts passed SHA-256 verification.")
 
     # Step 2: Check real observed SMAP L4 data for 2027 (strict NO SYNTHETIC FALLBACK)
-    smap = pd.read_csv(RAW_DATA_DIR / "gee_smap_l4.csv")
+    smap_path = smap_csv_path if smap_csv_path is not None else (RAW_DATA_DIR / "gee_smap_l4.csv")
+    smap = pd.read_csv(smap_path)
     smap["year_month"] = pd.to_datetime(smap["year_month"])
     fc = pd.read_csv(FORECAST_CSV_PATH)
     fc["forecast_target_month"] = pd.to_datetime(fc["forecast_target_month"])
@@ -723,7 +860,7 @@ def verify_sealed_2027_forecasts() -> int:
     if obs_2027.empty:
         max_avail = smap["year_month"].max().strftime("%Y-%m-%d")
         raise RuntimeError(
-            f"Real 2027 NASA SMAP L4 observations are not yet available in data/raw/gee_smap_l4.csv "
+            f"Real 2027 NASA SMAP L4 observations are not yet available in {smap_path} "
             f"(latest observed month: {max_avail}). Per hard guardrail NO SYNTHETIC FALLBACK, "
             f"Blind 2027 scoring cannot run until real 2027 satellite observations are extracted."
         )
@@ -745,47 +882,86 @@ def verify_sealed_2027_forecasts() -> int:
     for h, grp in merged.groupby("horizon"):
         yt_raw = grp["actual_sm_raw"].to_numpy(dtype=np.float64)
         yt_anom = grp["actual_sm_anom_v2026"].to_numpy(dtype=np.float64)
+        pers_anom = grp["origin_sm_anom_v2026"].to_numpy(dtype=np.float64)
         mse_clim_anom = float(np.mean(yt_anom**2))
-        yt_bin = (yt_anom <= grp["v2026_anom_p15"].to_numpy(dtype=np.float64)).astype(int)
+        mse_pers_anom = float(np.mean((yt_anom - pers_anom) ** 2))
+        mu26 = grp["v2026_target_clim_mean"].to_numpy(dtype=np.float64)
+        sd26 = grp["v2026_target_clim_std"].clip(lower=0.02).to_numpy(dtype=np.float64)
+        thresh_anom = grp["v2026_anom_p15"].to_numpy(dtype=np.float64)
+        yt_bin = (yt_anom <= thresh_anom).astype(int)
 
-        for label, col_raw, col_anom in (
-            ("v2025_frozen_baseline", "v2025_pred_sm_raw", "v2025_pred_sm_anom"),
-            ("v2026_updated_model", "v2026_pred_sm_raw", "v2026_pred_sm_anom"),
-        ):
+        specs = (
+            (
+                "v2025_frozen_baseline",
+                "v2025_pred_sm_raw",
+                "v2025_sigma_cal",
+                "v2025_target_clim_std",
+                "v2025_pred_q10_raw",
+                "v2025_pred_q50_raw",
+                "v2025_pred_q90_raw",
+                "v2025_cqr_q10_raw",
+                "v2025_cqr_q90_raw",
+            ),
+            (
+                "v2026_updated_model",
+                "v2026_pred_sm_raw",
+                "v2026_sigma_cal",
+                "v2026_target_clim_std",
+                "v2026_pred_q10_raw",
+                "v2026_pred_q50_raw",
+                "v2026_pred_q90_raw",
+                "v2026_cqr_q10_raw",
+                "v2026_cqr_q90_raw",
+            ),
+        )
+        for label, col_raw, col_sig, col_sd, col_q10, col_q50, col_q90, col_cqr10, col_cqr90 in specs:
             yp_raw = grp[col_raw].to_numpy(dtype=np.float64)
-            yp_anom_on_v26 = (yp_raw - grp["v2026_target_clim_mean"].to_numpy()) / grp["v2026_target_clim_std"].clip(lower=0.02).to_numpy()
+            yp_anom_on_v26 = (yp_raw - mu26) / sd26
+            sd_model = grp[col_sd].clip(lower=0.02).to_numpy(dtype=np.float64)
+            sigma_on_v26 = np.maximum(grp[col_sig].to_numpy(dtype=np.float64) * (sd_model / sd26), 0.10)
+
             reg = compute_regression_metrics(
                 yt_anom,
                 yp_anom_on_v26,
                 y_true_raw=yt_raw,
                 y_pred_raw=yp_raw,
+                mse_persistence=mse_pers_anom,
                 mse_climatology=mse_clim_anom,
                 grid_ids=grp["grid_id"].to_numpy(),
+                time_index=grp["forecast_target_month"].to_numpy(),
             )
+            # Symmetric fair probability scoring via each model's own train-calibrated sigma
+            prob_fair = gaussian_exceedance_prob(thresh_anom, yp_anom_on_v26, sigma_on_v26)
             cls = compute_extreme_dry_classification_metrics(
                 yt_bin,
-                grp["v2026_cqr_prob_le_p15"].to_numpy() if label == "v2026_updated_model" else quantile_exceedance_prob(grp["v2026_anom_p15"].to_numpy(), yp_anom_on_v26 - 1.28, yp_anom_on_v26, yp_anom_on_v26 + 1.28),
-                (yp_anom_on_v26 <= grp["v2026_anom_p15"].to_numpy()).astype(int),
+                prob_fair,
+                (yp_anom_on_v26 <= thresh_anom).astype(int),
             )
-            row: dict[str, object] = {"horizon": int(h), "model": label, "n_eval_2027": int(len(grp)), **reg, **cls}
-            if label == "v2026_updated_model":
-                qm_raw = compute_quantile_metrics(
-                    yt_anom,
-                    grp["v2026_pred_q10_anom"].to_numpy(),
-                    grp["v2026_pred_q50_anom"].to_numpy(),
-                    grp["v2026_pred_q90_anom"].to_numpy(),
-                )
-                qm_cqr = compute_quantile_metrics(
-                    yt_anom,
-                    grp["v2026_cqr_q10_anom"].to_numpy(),
-                    grp["v2026_pred_q50_anom"].to_numpy(),
-                    grp["v2026_cqr_q90_anom"].to_numpy(),
-                )
-                row["raw_cov80"] = qm_raw["coverage_80pct"]
-                row["cqr_cov80"] = qm_cqr["coverage_80pct"]
+            # Scale-invariant physical raw coverage (m3/m3) for both v2025 and v2026
+            qm_raw = compute_quantile_metrics(
+                yt_raw,
+                grp[col_q10].to_numpy(dtype=np.float64),
+                grp[col_q50].to_numpy(dtype=np.float64),
+                grp[col_q90].to_numpy(dtype=np.float64),
+            )
+            qm_cqr = compute_quantile_metrics(
+                yt_raw,
+                grp[col_cqr10].to_numpy(dtype=np.float64),
+                grp[col_q50].to_numpy(dtype=np.float64),
+                grp[col_cqr90].to_numpy(dtype=np.float64),
+            )
+            row: dict[str, object] = {
+                "horizon": int(h),
+                "model": label,
+                "n_eval_2027": int(len(grp)),
+                **reg,
+                **cls,
+                "raw_cov80": qm_raw["coverage_80pct"],
+                "cqr_cov80": qm_cqr["coverage_80pct"],
+            }
             score_rows.append(row)
 
-    out_scores = PROSPECTIVE_DIR / "blind_2027_verified_scores.csv"
+    out_scores = out_scores_path if out_scores_path is not None else (PROSPECTIVE_DIR / "blind_2027_verified_scores.csv")
     pd.DataFrame(score_rows).to_csv(out_scores, index=False)
     print(f"[Verify 3/3] Saved verified Blind 2027 scores to {out_scores}")
     return 0
