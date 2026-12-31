@@ -33,6 +33,32 @@ def enforce_non_crossing_quantiles(
     return sorted_q[0], sorted_q[1], sorted_q[2]
 
 
+def _moving_block_bootstrap_ci(
+    monthly_series: np.ndarray,
+    *,
+    block_len: int = 3,
+    n_bootstrap: int = 1000,
+    random_seed: int = 42,
+) -> tuple[float, float]:
+    """Compute 95% moving-block bootstrap CI for temporally autocorrelated monthly means."""
+    arr = np.asarray(monthly_series, dtype=np.float64)
+    n = len(arr)
+    if n <= 1:
+        val = float(arr[0]) if n == 1 else float("nan")
+        return val, val
+    b_len = max(1, min(int(block_len), n))
+    n_blocks = int(np.ceil(n / b_len))
+    max_start = n - b_len
+    rng = np.random.default_rng(random_seed)
+    boot_means = np.empty(n_bootstrap, dtype=np.float64)
+    for b in range(n_bootstrap):
+        starts = rng.integers(0, max_start + 1, size=n_blocks)
+        idx = np.concatenate([np.arange(s, s + b_len) for s in starts])[:n]
+        boot_means[b] = float(np.mean(arr[idx]))
+    lo, hi = np.percentile(boot_means, [2.5, 97.5])
+    return float(lo), float(hi)
+
+
 def compute_regression_metrics(
     y_true_anom: np.ndarray,
     y_pred_anom: np.ndarray,
@@ -42,8 +68,12 @@ def compute_regression_metrics(
     mse_persistence: float,
     mse_climatology: float,
     grid_ids: np.ndarray | None = None,
+    time_index: np.ndarray | pd.Series | None = None,
+    bootstrap_block_len: int = 3,
+    n_bootstrap: int = 1000,
+    random_seed: int = 42,
 ) -> dict[str, float]:
-    """Compute anomaly/raw RMSE, MAE, 95% CI (Z=1.96), R2, and Skill Scores."""
+    """Compute anomaly/raw RMSE, MAE, 95% CI (moving-block bootstrap over months), R2, and Skill Scores."""
     yt = np.asarray(y_true_anom, dtype=np.float64)
     yp = np.asarray(y_pred_anom, dtype=np.float64)
     mse = float(mean_squared_error(yt, yp))
@@ -51,17 +81,37 @@ def compute_regression_metrics(
     mae = float(mean_absolute_error(yt, yp))
     r2 = float(r2_score(yt, yp))
 
-    # 95% Confidence Interval (Z=1.96) for MAE across spatial grids (or samples if no grid_ids)
+    # 95% CI for MAE respecting spatial-temporal dependence:
+    # Aggregate abs_err to monthly provincial means, then apply moving-block bootstrap.
     abs_err = np.abs(yt - yp)
-    if grid_ids is not None:
+    if time_index is not None:
+        t_ser = pd.Series(pd.to_datetime(time_index)).reset_index(drop=True)
+        monthly_mae = (
+            pd.Series(abs_err)
+            .groupby(t_ser)
+            .mean()
+            .sort_index()
+            .to_numpy(dtype=np.float64)
+        )
+        if len(monthly_mae) >= 4:
+            ci_low, ci_high = _moving_block_bootstrap_ci(
+                monthly_mae,
+                block_len=bootstrap_block_len,
+                n_bootstrap=n_bootstrap,
+                random_seed=random_seed,
+            )
+        else:
+            se = float(np.std(monthly_mae, ddof=1) / np.sqrt(len(monthly_mae))) if len(monthly_mae) > 1 else 0.0
+            ci_low, ci_high = float(mae - 1.96 * se), float(mae + 1.96 * se)
+    elif grid_ids is not None:
         grid_mae = pd.Series(abs_err).groupby(grid_ids).mean().to_numpy(dtype=np.float64)
         se = float(np.std(grid_mae, ddof=1) / np.sqrt(len(grid_mae))) if len(grid_mae) > 1 else 0.0
         mean_for_ci = float(np.mean(grid_mae))
+        ci_low, ci_high = float(mean_for_ci - 1.96 * se), float(mean_for_ci + 1.96 * se)
     else:
         se = float(np.std(abs_err, ddof=1) / np.sqrt(len(abs_err))) if len(abs_err) > 1 else 0.0
-        mean_for_ci = mae
+        ci_low, ci_high = float(mae - 1.96 * se), float(mae + 1.96 * se)
 
-    ci_half = 1.96 * se
     rmse_raw = float(np.sqrt(mean_squared_error(y_true_raw, y_pred_raw)))
     mae_raw = float(mean_absolute_error(y_true_raw, y_pred_raw))
 
@@ -71,8 +121,8 @@ def compute_regression_metrics(
     return {
         "rmse_anom": rmse,
         "mae_anom": mae,
-        "mae_anom_ci95_low": float(mean_for_ci - ci_half),
-        "mae_anom_ci95_high": float(mean_for_ci + ci_half),
+        "mae_anom_ci95_low": float(ci_low),
+        "mae_anom_ci95_high": float(ci_high),
         "r2_anom": r2,
         "rmse_raw": rmse_raw,
         "mae_raw": mae_raw,
@@ -103,6 +153,18 @@ def compute_quantile_metrics(
         "coverage_80pct": coverage,
         "mean_interval_width": width,
     }
+
+
+def gaussian_exceedance_prob(
+    threshold: np.ndarray,
+    y_pred: np.ndarray,
+    sigma: float | np.ndarray,
+    min_sigma: float = 0.08,
+) -> np.ndarray:
+    """Estimate P(Y <= threshold) for any point-regression model using its calibrated residual std."""
+    sd = np.maximum(np.asarray(sigma, dtype=np.float64), min_sigma)
+    z = (np.asarray(threshold, dtype=np.float64) - np.asarray(y_pred, dtype=np.float64)) / sd
+    return np.clip(norm.cdf(z), 0.0, 1.0)
 
 
 def quantile_exceedance_prob(
