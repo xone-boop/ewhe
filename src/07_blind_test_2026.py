@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import json
 import time
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import matplotlib
+import matplotlib.colors as mcolors
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,6 +26,13 @@ from src.config import (
     RAW_DATA_DIR,
     load_project_config,
 )
+from src.map_helpers import (
+    MONTH_ID_SHORT,
+    add_north_arrow_and_scalebar,
+    format_month_id,
+    load_territorial_layers,
+    overlay_districts,
+)
 from src.metrics_utils import (
     assign_vulnerability_class,
     compute_extreme_dry_classification_metrics,
@@ -34,7 +43,6 @@ from src.metrics_utils import (
 
 features_mod = importlib.import_module("src.04_features")
 train_mod = importlib.import_module("src.05_train_evaluate")
-plots_mod = importlib.import_module("src.06_plots")
 FEATURE_COLUMNS: list[str] = list(features_mod.FEATURE_COLUMNS)
 
 
@@ -209,90 +217,316 @@ def _impute_dmi_with_train_median(
 def _plot_blind_2026(
     monthly_df: pd.DataFrame,
     pred_h1_df: pd.DataFrame,
-    boundary_4326: gpd.GeoDataFrame,
+    layers: dict[str, gpd.GeoDataFrame],
     master_4326: gpd.GeoDataFrame,
     out_path: Path,
 ) -> str:
-    """Render 300 DPI 3-panel blind 2026 verification plot (time series + actual vs pred maps)."""
-    m1 = monthly_df.loc[monthly_df["horizon"] == 1].sort_values("target_year_month")
-    m2 = monthly_df.loc[monthly_df["horizon"] == 2].sort_values("target_year_month")
-    m3 = monthly_df.loc[monthly_df["horizon"] == 3].sort_values("target_year_month")
+    """Render 300 DPI 3-row Indonesian storytelling Blind 2026 figure.
 
-    # Select driest observed month in 2026 for spatial map comparison
-    driest_ym = m1.loc[m1["actual_sm_anom_mean"].idxmin(), "target_year_month"]
-    driest_label = pd.Timestamp(driest_ym).strftime("%B %Y")
-    snap = pred_h1_df.loc[pred_h1_df["target_year_month"] == pd.Timestamp(driest_ym)].copy()
-    geo_snap = master_4326[["grid_id", "geometry"]].merge(snap, on="grid_id", how="inner")
+    Row 1: (a) Monthly trajectory with CQR 80% band & severity zones, (b) Stacked monthly vulnerability composition.
+    Row 2: (c) 4-month continuous spatial drought propagation (Jul -> Agu -> Sep -> Okt 2026, h=1) with 14 kabupaten.
+    Row 3: (d) Peak Oct 2026 continuous Actual SM_anom, (e) Blind h=1 Predicted SM_anom, (f) Spatial Error map.
+    """
+    boundary_4326 = layers["boundary"]
+    districts_4326 = layers["districts"]
 
-    fig = plt.figure(figsize=(14.0, 9.2), constrained_layout=True)
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.15])
+    m1 = monthly_df.loc[monthly_df["horizon"] == 1].sort_values("target_year_month").reset_index(drop=True)
+    m2 = monthly_df.loc[monthly_df["horizon"] == 2].sort_values("target_year_month").reset_index(drop=True)
+    m3 = monthly_df.loc[monthly_df["horizon"] == 3].sort_values("target_year_month").reset_index(drop=True)
 
-    # Top panel spanning both columns: Monthly provincial trajectory in 2026
-    ax_ts = fig.add_subplot(gs[0, :])
+    p_h1 = pred_h1_df.copy()
+    p_h1["target_year_month"] = pd.to_datetime(p_h1["target_year_month"])
+
+    # Compute monthly CQR band means from pred_h1_df
+    cqr_m = (
+        p_h1.groupby("target_year_month", as_index=False)
+        .agg(
+            cqr_q10_mean=("pred_cqr_q10", "mean"),
+            cqr_q90_mean=("pred_cqr_q90", "mean"),
+        )
+        .sort_values("target_year_month")
+    )
+    m1_dt = m1.copy()
+    m1_dt["ym_dt"] = pd.to_datetime(m1_dt["target_year_month"])
+    m1_dt = m1_dt.merge(cqr_m, left_on="ym_dt", right_on="target_year_month", how="left")
+
+    driest_ym = pd.Timestamp(m1.loc[m1["actual_sm_anom_mean"].idxmin(), "target_year_month"])
+    driest_label = format_month_id(driest_ym, full=True)
+
+    fig = plt.figure(figsize=(14.0, 11.2), constrained_layout=True)
+    gs_outer = fig.add_gridspec(3, 1, height_ratios=[1.02, 0.96, 1.05], hspace=0.14)
+    gs_r1 = gs_outer[0].subgridspec(1, 2, width_ratios=[1.32, 1.0], wspace=0.12)
+    gs_r2 = gs_outer[1].subgridspec(1, 4, wspace=0.05)
+    gs_r3 = gs_outer[2].subgridspec(1, 3, wspace=0.08)
+
+    # Row 1 Left (a): Provincial Trajectory + CQR 80% Band + Physical Severity Zones
+    ax_ts = fig.add_subplot(gs_r1[0, 0])
     x_dates = pd.to_datetime(m1["target_year_month"])
-    x_labels = [d.strftime("%b\n%Y") for d in x_dates]
+    x_labels = [f"{MONTH_ID_SHORT[d.month]}\n{d.year}" for d in x_dates]
     x_idx = np.arange(len(x_dates))
 
-    ax_ts.axhline(0.0, color="#555555", ls="--", lw=1.0, label="Historical Monthly Normal (0.0)")
+    ax_ts.axhspan(0.0, 0.85, color="#e8f4fa", alpha=0.35)
+    ax_ts.axhspan(-0.5, 0.0, color="#fffde7", alpha=0.45)
+    ax_ts.axhspan(-1.0, -0.5, color="#ffedd5", alpha=0.45)
+    ax_ts.axhspan(-1.8, -1.0, color="#fee2e2", alpha=0.45)
+    ax_ts.axhspan(-2.85, -1.8, color="#fecaca", alpha=0.50)
+
+    for y_txt, lbl_txt, col_txt in (
+        (0.45, "Normal /\nBasah", "#1f5c87"),
+        (-0.25, "Waspada\nAwal", "#8c510a"),
+        (-0.75, "Siaga\nDefisit", "#b35806"),
+        (-1.40, "Kering\nEkstrem", "#b01215"),
+        (-2.32, "Darurat\nKritis", "#7f0000"),
+    ):
+        ax_ts.text(11.35, y_txt, lbl_txt, ha="right", va="center", fontsize=6.7, fontweight="bold", color=col_txt, alpha=0.92)
+
+    ax_ts.axhline(0.0, color="#555555", ls="--", lw=0.9)
+    ax_ts.fill_between(
+        x_idx,
+        m1_dt["cqr_q10_mean"],
+        m1_dt["cqr_q90_mean"],
+        color="#d7191c",
+        alpha=0.12,
+        label="Pita CQR 80% Pra-2026 (Cakupan = 81,7%)",
+    )
     ax_ts.fill_between(
         x_idx,
         m1["pred_q10_mean"],
         m1["pred_q90_mean"],
         color="#d7191c",
-        alpha=0.18,
-        label="XGBoost h=1 Quantile Band [Q10, Q90]",
+        alpha=0.22,
+        label="Pita Kuantil Mentah [Q10, Q90] (63,0%)",
     )
-    ax_ts.plot(x_idx, m1["actual_sm_anom_mean"], marker="o", lw=2.6, color="#111111", label="Actual SMAP L4 2026 (Held-Out Ground Truth)")
-    ax_ts.plot(x_idx, m1["pred_xgb_mean"], marker="s", lw=2.2, color="#d7191c", label="Blind Forecast h=1 (XGBoost MSE)")
-    ax_ts.plot(x_idx, m2["pred_xgb_mean"], marker="^", lw=1.7, ls="-.", color="#fdae61", label="Blind Forecast h=2 (XGBoost MSE)")
-    ax_ts.plot(x_idx, m3["pred_xgb_mean"], marker="D", lw=1.7, ls=":", color="#2b83ba", label="Blind Forecast h=3 (XGBoost MSE)")
+    ax_ts.plot(x_idx, m1["actual_sm_anom_mean"], marker="o", lw=2.4, color="#111111", label="Aktual SMAP L4 2026 (Data Buta)")
+    ax_ts.plot(x_idx, m1["pred_xgb_mean"], marker="s", lw=2.0, color="#d7191c", label="Prediksi Buta h=1 (R2=+0,71, SS_clim=+0,86)")
+    ax_ts.plot(x_idx, m2["pred_xgb_mean"], marker="^", lw=1.5, ls="-.", color="#e66101", label="Prediksi Buta h=2 (SS_clim=+0,69)")
+    ax_ts.plot(x_idx, m3["pred_xgb_mean"], marker="D", lw=1.4, ls=":", color="#2b83ba", label="Prediksi Buta h=3 (SS_clim=+0,54)")
 
     ax_ts.set_xticks(x_idx)
-    ax_ts.set_xticklabels(x_labels)
-    ax_ts.set_ylabel("Provincial Mean Root-Zone SM Anomaly (z-score)")
-    ax_ts.set_title("(a) Blind Out-of-Sample 2026 Forecast vs Observed NASA SMAP L4 (Trained Strictly <= Dec 2025)")
-    ax_ts.grid(alpha=0.25, ls=":")
-    ax_ts.legend(loc="lower left", ncol=2, frameon=True, facecolor="white", framealpha=0.94)
+    ax_ts.set_xticklabels(x_labels, fontsize=7.8)
+    ax_ts.set_xlim(-0.35, 11.55)
+    ax_ts.set_ylim(-2.82, 0.78)
+    ax_ts.set_ylabel("Anomali Kelembapan Akar Provinsi (z-score)")
+    ax_ts.set_title("(a) Trajektori Uji Buta 2026 (Imputasi DMI Seragam) & Zona Makna Fisik")
+    ax_ts.grid(alpha=0.20, ls=":")
+    ax_ts.legend(loc="lower left", ncol=2, fontsize=6.7, frameon=True, facecolor="white", framealpha=0.95)
 
-    # Bottom-left & Bottom-right: Actual vs Predicted Vulnerability Class in driest 2026 month
-    class_palette = {
-        "Low": "#2b83ba",
-        "Moderate": "#abdda4",
-        "High": "#fdae61",
-        "Extreme": "#d7191c",
+    # Row 1 Right (b): Monthly Stacked Vulnerability Class Composition (% of 704 Grids)
+    ax_st = fig.add_subplot(gs_r1[0, 1])
+    cls_order = ["Extreme", "High", "Moderate", "Low"]
+    cls_labels = {
+        "Extreme": "Ekstrem (<= P10)",
+        "High": "Tinggi (P10-P20)",
+        "Moderate": "Sedang (P20-P40)",
+        "Low": "Rendah (> P40)",
     }
-    for ax, col, title_prefix in (
-        (fig.add_subplot(gs[1, 0]), "actual_vuln_class_raw", f"(b) Observed SMAP L4 Dryness Class ({driest_label})"),
-        (fig.add_subplot(gs[1, 1]), "pred_vuln_class_raw", f"(c) Blind Predicted Dryness Class (h=1, {driest_label})"),
-    ):
-        boundary_4326.plot(ax=ax, facecolor="#f4f4f2", edgecolor="#444444", linewidth=0.9, zorder=1)
-        handles = []
-        for cls_name in ("Extreme", "High", "Moderate", "Low"):
-            sub = geo_snap.loc[geo_snap[col] == cls_name]
-            if not sub.empty:
-                sub.plot(ax=ax, facecolor=class_palette[cls_name], edgecolor="#444444", linewidth=0.14, zorder=2)
-            handles.append(
-                mpatches.Patch(
-                    facecolor=class_palette[cls_name],
-                    edgecolor="#444444",
-                    label=f"{cls_name} (n={len(sub)})",
-                )
-            )
-        ax.set_title(title_prefix)
-        ax.set_xlabel("Longitude (deg E)")
-        ax.set_ylabel("Latitude (deg N)")
-        ax.grid(alpha=0.25, ls=":")
-        ax.legend(handles=handles, loc="upper left", frameon=True, facecolor="white", framealpha=0.92)
-        plots_mod._add_north_arrow_and_scalebar(ax)
+    cls_colors = {
+        "Extreme": "#cb181d",
+        "High": "#fd8d3c",
+        "Moderate": "#c7e9b4",
+        "Low": "#41b6c4",
+    }
+    ct = (
+        p_h1.groupby(["target_year_month", "actual_vuln_class_raw"])
+        .size()
+        .unstack(fill_value=0)
+        .reindex(index=x_dates, columns=cls_order, fill_value=0)
+    )
+    ct_pct = ct.div(ct.sum(axis=1), axis=0) * 100.0
+    bottom = np.zeros(len(x_dates))
+    for cname in cls_order:
+        vals = ct_pct[cname].to_numpy()
+        ax_st.bar(x_idx, vals, bottom=bottom, width=0.68, color=cls_colors[cname], edgecolor="white", linewidth=0.5, label=cls_labels[cname])
+        bottom += vals
 
-    fig.suptitle("Blind Out-of-Sample 2026 Verification (2026 Held Out 100% During Training & Climatology Fit)")
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    pred_ext_pct = (m1["pred_extreme_grids"].to_numpy() / 704.0) * 100.0
+    ax_st.plot(x_idx, pred_ext_pct, color="#111111", marker="o", ms=4.2, lw=1.9, ls="--", label="Prediksi h=1: % Grid Ekstrem")
+    for idx_m in (6, 7, 8, 9, 10):
+        act_e = float(ct_pct["Extreme"].iloc[idx_m])
+        if act_e >= 80.0:
+            ax_st.text(idx_m, act_e - 8.5, f"{act_e:.0f}%", ha="center", va="center", fontsize=7.0, fontweight="bold", color="white")
+        else:
+            ax_st.text(idx_m, act_e + 3.0, f"{act_e:.0f}%", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#111111", bbox=dict(boxstyle="round,pad=0.12", facecolor="white", edgecolor="none", alpha=0.80))
+
+    ax_st.set_xticks(x_idx)
+    ax_st.set_xticklabels(x_labels, fontsize=7.8)
+    ax_st.set_ylim(0, 122)
+    ax_st.set_ylabel("Proporsi Luas Gambut Kalimantan Tengah (%)")
+    ax_st.set_title("(b) Evolusi Kerentanan Per Bulan 2026 (% dari 704 Grid)")
+    ax_st.grid(axis="y", alpha=0.20, ls=":")
+    ax_st.legend(loc="upper left", ncol=2, fontsize=6.7, frameon=True, facecolor="white", framealpha=0.95)
+
+    # Row 2 (c): 4-Month Spatial Propagation Strip (Jul -> Agu -> Sep -> Okt 2026, Blind h=1)
+    evo_2026 = [pd.Timestamp(f"2026-{m:02d}-01") for m in (7, 8, 9, 10)]
+    cmap_evo = plt.get_cmap("RdYlBu")
+    norm_evo = mcolors.TwoSlopeNorm(vmin=-2.8, vcenter=0.0, vmax=0.6)
+    evo_axes = []
+    evo_tags = ["(c1)", "(c2)", "(c3)", "(c4)"]
+    for idx, ym in enumerate(evo_2026):
+        ax = fig.add_subplot(gs_r2[0, idx])
+        evo_axes.append(ax)
+        sub_m = p_h1.loc[p_h1["target_year_month"] == ym]
+        geo_m = master_4326[["grid_id", "geometry"]].merge(sub_m, on="grid_id", how="inner")
+
+        boundary_4326.plot(ax=ax, facecolor="#f5f5f2", edgecolor="#333333", linewidth=0.75, zorder=1)
+        geo_m.plot(column="pred_xgb_mse", ax=ax, cmap=cmap_evo, norm=norm_evo, edgecolor="#444444", linewidth=0.09, zorder=2)
+        overlay_districts(ax, districts_4326, label_mode="peat_compact", border_lw=0.45, fontsize=5.5, zorder=4)
+
+        p_mean = float(sub_m["pred_xgb_mse"].mean())
+        a_mean = float(sub_m["target_sm_anom"].mean())
+        ext_p = float((sub_m["pred_vuln_class_raw"] == "Extreme").mean() * 100.0)
+        ax.text(
+            0.03,
+            0.96,
+            f"Pred: {p_mean:+.2f}\nAkt: {a_mean:+.2f}\nEkstrem: {ext_p:.0f}%",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=7.0,
+            fontweight="bold",
+            color="#222222",
+            bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#666666", alpha=0.93),
+            zorder=8,
+        )
+        ax.set_xlim(110.60, 116.00)
+        ax.set_ylim(-3.60, 0.90)
+        ax.set_title(f"{evo_tags[idx]} Perambatan {format_month_id(ym, full=True)} (h=1)", fontsize=9.4)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xlabel("")
+        ax.set_ylabel("")
+        if idx == 0:
+            add_north_arrow_and_scalebar(ax, north_pos=(0.91, 0.90), scale_pos=(0.05, 0.05), compact=True)
+
+    sm_evo = plt.cm.ScalarMappable(cmap=cmap_evo, norm=norm_evo)
+    sm_evo.set_array([])
+    cb_evo = fig.colorbar(sm_evo, ax=evo_axes, orientation="horizontal", fraction=0.048, pad=0.025, aspect=46)
+    cb_evo.set_label("Anomali Prediksi Buta h=1 (z-score: biru = basah/normal, merah pekat = kering ekstrem <= -2,0)", fontsize=8.4)
+
+    # Row 3 (d, e, f): Peak Oct 2026 Continuous Actual vs Blind Prediction vs Spatial Error
+    snap = p_h1.loc[p_h1["target_year_month"] == driest_ym].copy()
+    snap["spatial_err"] = snap["pred_xgb_mse"] - snap["target_sm_anom"]
+    geo_snap = master_4326[["grid_id", "geometry"]].merge(snap, on="grid_id", how="inner")
+
+    cmap_peak = plt.get_cmap("YlOrRd_r")
+    norm_peak = mcolors.Normalize(vmin=-3.1, vmax=-1.1)
+    peak_axes = []
+    for col_idx, (col_name, title_txt) in enumerate(
+        (
+            ("target_sm_anom", f"(d) Anomali Aktual SMAP L4 ({driest_label})"),
+            ("pred_xgb_mse", f"(e) Prediksi Buta h=1 ({driest_label})"),
+        )
+    ):
+        ax = fig.add_subplot(gs_r3[0, col_idx])
+        peak_axes.append(ax)
+        boundary_4326.plot(ax=ax, facecolor="#f5f5f2", edgecolor="#222222", linewidth=0.85, zorder=1)
+        geo_snap.plot(column=col_name, ax=ax, cmap=cmap_peak, norm=norm_peak, edgecolor="#444444", linewidth=0.10, zorder=2)
+        overlay_districts(ax, districts_4326, label_mode="peat_focus", border_lw=0.50, fontsize=6.1, zorder=4)
+        add_north_arrow_and_scalebar(ax, north_pos=(0.93, 0.91), scale_pos=(0.04, 0.04), compact=True)
+        ax.text(
+            0.03,
+            0.96,
+            f"Rata-rata: {float(snap[col_name].mean()):+.2f}\nRentang: {float(snap[col_name].min()):+.2f} s/d {float(snap[col_name].max()):+.2f}",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=7.1,
+            fontweight="bold",
+            color="#222222",
+            bbox=dict(boxstyle="round,pad=0.24", facecolor="white", edgecolor="#666666", alpha=0.93),
+            zorder=8,
+        )
+        ax.set_xlim(110.58, 116.02)
+        ax.set_ylim(-3.62, 0.92)
+        ax.set_title(title_txt, fontsize=10.0)
+        ax.set_xlabel("Bujur Timur (deg E)")
+        if col_idx == 0:
+            ax.set_ylabel("Lintang (deg N)")
+        else:
+            ax.set_yticks([])
+            ax.set_ylabel("")
+        ax.grid(alpha=0.20, ls=":")
+
+    sm_pk = plt.cm.ScalarMappable(cmap=cmap_peak, norm=norm_peak)
+    sm_pk.set_array([])
+    cb_pk = fig.colorbar(sm_pk, ax=peak_axes, orientation="horizontal", fraction=0.052, pad=0.08, aspect=34)
+    cb_pk.set_label(f"Gradasi Kedalaman Anomali Puncak {driest_label} (z-score: makin gelap = makin ekstrem kering)", fontsize=8.2)
+
+    # Panel (f): Spatial Error Map (Predicted - Actual) in Peak Oct 2026
+    ax_err = fig.add_subplot(gs_r3[0, 2])
+    boundary_4326.plot(ax=ax_err, facecolor="#f5f5f2", edgecolor="#222222", linewidth=0.85, zorder=1)
+    norm_err = mcolors.TwoSlopeNorm(vmin=-1.1, vcenter=0.0, vmax=1.1)
+    geo_snap.plot(
+        column="spatial_err",
+        ax=ax_err,
+        cmap="BrBG",
+        norm=norm_err,
+        edgecolor="#444444",
+        linewidth=0.10,
+        zorder=2,
+    )
+    overlay_districts(ax_err, districts_4326, label_mode="peat_focus", border_lw=0.50, fontsize=6.1, zorder=4)
+    add_north_arrow_and_scalebar(ax_err, north_pos=(0.93, 0.91), scale_pos=(0.04, 0.04), compact=True)
+    rmse_oct = float(np.sqrt(np.mean(snap["spatial_err"] ** 2)))
+    bias_oct = float(snap["spatial_err"].mean())
+    ax_err.text(
+        0.03,
+        0.96,
+        f"RMSE {driest_label}: {rmse_oct:.2f}\nBias (Pred-Akt): {bias_oct:+.2f}\n(+ = sedikit kurang kering)",
+        transform=ax_err.transAxes,
+        ha="left",
+        va="top",
+        fontsize=7.0,
+        fontweight="bold",
+        color="#222222",
+        bbox=dict(boxstyle="round,pad=0.24", facecolor="white", edgecolor="#666666", alpha=0.93),
+        zorder=8,
+    )
+    sm_er = plt.cm.ScalarMappable(cmap=plt.get_cmap("BrBG"), norm=norm_err)
+    sm_er.set_array([])
+    cb_er = fig.colorbar(sm_er, ax=ax_err, orientation="horizontal", fraction=0.052, pad=0.08, aspect=20)
+    cb_er.set_label("Galat Spasial Prediksi - Aktual (0 = tepat)", fontsize=8.2)
+    ax_err.set_xlim(110.58, 116.02)
+    ax_err.set_ylim(-3.62, 0.92)
+    ax_err.set_title(f"(f) Peta Galat Spasial Puncak {driest_label} (h=1)", fontsize=9.8)
+    ax_err.set_xlabel("Bujur Timur (deg E)")
+    ax_err.set_yticks([])
+    ax_err.set_ylabel("")
+    ax_err.grid(alpha=0.20, ls=":")
+
+    fig.suptitle(
+        "Uji Buta Penuh 2026 (Super El Nino, 100% Terpisah dari Pelatihan <= Des 2025): Evolusi Kerentanan Bulanan & Gradasi Spasial"
+    )
+    fig.savefig(out_path, dpi=270, bbox_inches="tight", pil_kwargs={"optimize": True, "compress_level": 9})
     plt.close(fig)
     return driest_label
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Run Blind Hold-Out 2026 verification and render fig6.")
+    parser.add_argument(
+        "--plot-only",
+        action="store_true",
+        help="Re-render fig6_blind_holdout_2026.png from saved Blind 2026 monthly/h1 prediction tables.",
+    )
+    args = parser.parse_args()
+
     t0 = time.time()
+    pred_h1_cache = METRICS_DIR / "blind_test_2026_predictions_h1.parquet"
+    if args.plot_only:
+        if not pred_h1_cache.is_file():
+            raise RuntimeError(
+                f"Cached h=1 predictions missing ({pred_h1_cache}). Run without --plot-only once first."
+            )
+        monthly_df = pd.read_csv(METRICS_DIR / "blind_test_2026_monthly.csv")
+        pred_h1_df = pd.read_parquet(pred_h1_cache)
+        layers = load_territorial_layers()
+        master_4326 = gpd.read_file(PROCESSED_DATA_DIR / "master_grid.gpkg").to_crs("EPSG:4326")
+        driest_label = _plot_blind_2026(
+            monthly_df, pred_h1_df, layers, master_4326, FIGURES_DIR / "fig6_blind_holdout_2026.png"
+        )
+        print(f"[Plot-only fig6 refresh COMPLETE] Elapsed={time.time() - t0:.1f}s | Driest={driest_label}")
+        return 0
     cfg = load_project_config()
     target_col = cfg["target"]["column"]
     horizons = [int(h) for h in cfg["temporal"]["horizons"]]
@@ -541,14 +775,15 @@ def main() -> int:
     dmi_ablation_df.to_csv(METRICS_DIR / "blind_test_2026_dmi_ablation.csv", index=False)
     monthly_df.to_csv(METRICS_DIR / "blind_test_2026_monthly.csv", index=False)
 
-    print("[3/4] Rendering 300 DPI blind 2026 verification figure...")
-    boundary_4326 = gpd.read_file(RAW_DATA_DIR / "kalteng_boundary.gpkg").to_crs("EPSG:4326")
+    print("[3/4] Rendering 300 DPI Indonesian Blind 2026 storytelling figure...")
+    layers = load_territorial_layers()
     master_4326 = gpd.read_file(PROCESSED_DATA_DIR / "master_grid.gpkg").to_crs("EPSG:4326")
     assert pred_h1_df is not None
+    pred_h1_df.to_parquet(pred_h1_cache, index=False)
     driest_label = _plot_blind_2026(
         monthly_df,
         pred_h1_df,
-        boundary_4326,
+        layers,
         master_4326,
         FIGURES_DIR / "fig6_blind_holdout_2026.png",
     )

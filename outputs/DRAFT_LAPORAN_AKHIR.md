@@ -134,9 +134,11 @@ Tabel statistik deskriptif (`outputs/metrics/eda_descriptive_stats.csv`) memperl
 
 Secara domain, median curah hujan 60 hari turun 38,5% pada musim kemarau (`616,4 -> 379,3 mm`), sementara VPD melonjak 28,1% (`0,437 -> 0,560 kPa`, maksimum `1,869 kPa` saat El Niño) dan kepadatan rata-rata hotspot VIIRS meningkat **30 kali lipat** (`0,24 -> 7,21` hotspot/grid-bulan). Seluruh uji *Hydrological Sanity Check* di `outputs/metrics/target_selection_audit.json` lulus searah fisika, baik pada panel mentah (`pearson_rain60_sm_rootzone = +0,1033`, `pearson_vpd_sm_rootzone = -0,1330`; diredam perbedaan porositas antar grid) maupun setelah desasonalisasi anomali temporal per grid (`pearson_temporal_anom_rain60_sm_rootzone = +0,7463`, `pearson_temporal_anom_vpd_sm_rootzone = -0,6961`).
 
-![Distribusi Musiman Variabel Inti EDA](figures/fig0_eda_seasonal_distributions.png)
+![Dinamika Hidro-Klimatologi dan Siklus Kerentanan Gambut 2015–2025](figures/fig0_eda_seasonal_distributions.png)
 
-![Master Grid 9 km Gambut & Blok Spasial CV](figures/fig1_master_grid_peat.png)
+![Seleksi Teritorial Lahan Gambut 14 Kabupaten dan Pembagian 5 Blok Spatio-Temporal CV](figures/fig1_master_grid_peat.png)
+
+![Kalender Kerentanan Gambut 12 Tahun dan Profil Risiko Bulanan per Kabupaten](figures/fig7_monthly_district_vulnerability.png)
 
 **Transparansi Penguncian Target (`sm_rootzone` vs `sm_surface`) Tanpa *Test-Set Peeking*:**
 Untuk menghilangkan kebocoran seleksi target pada fold uji 2019/2023, `sm_rootzone` (0–100 cm) dikunci **secara a priori berdasarkan fisika kebakaran membara (*smoldering*) gambut bawah permukaan** (Taufik et al., 2019; 2022) dan diaudit secara ketat pada periode pra-uji `2015–2018` (mencakup El Niño ekstrem 2015 dengan `172.091` hotspot) serta dibandingkan dengan diagnostik *post-hoc* `2019 & 2023` (`outputs/metrics/target_selection_audit.json`):
@@ -251,11 +253,11 @@ Analisis TreeSHAP (Lundberg et al., 2020) pada tahun El Niño ekstrem 2023 (`n =
 | **Physical Interactions** | 2,8% | 0,8% | -2,0 pp | `inter_vpd_rain_ratio` (`2,5% -> 0,4%`) |
 | **Peatland Physical Properties** | 0,1% | 0,2% | +0,1 pp | Kecil karena target sudah dinormalisasi per grid |
 
-![Peta Kerawanan & Ketidakpastian Puncak El Nino Oktober 2023](figures/fig4_vulnerability_uncertainty_map.png)
+![Evolusi Spasial Kekeringan El Nino 2023, Peta Ketidakpastian Berbatas Kabupaten, dan Profil 10 Kabupaten](figures/fig4_vulnerability_uncertainty_map.png)
 
-![Perbandingan TreeSHAP h=1 vs h=3](figures/fig5_shap_comparison_h1_h3.png)
+![Pergeseran Faktor Pengendali TreeSHAP h=1 vs h=3](figures/fig5_shap_comparison_h1_h3.png)
 
-**Peta Ketidakpastian Puncak Kemarau 2023 (`fig4`):** Pada bulan puncak hotspot Oktober 2023 (`11.413` hotspot VIIRS independen), model `h = 1` mengklasifikasikan `695` dari `704` grid gambut ke kelas Ekstrem dan `9` ke kelas Tinggi, selaras dengan sebaran titik panas padat di kawasan gambut selatan. Peta lebar ketidakpastian `Q90 - Q10` (`0,60` s/d `0,95` z-score) memperlihatkan ketidakpastian tertinggi di zona transisi utara–tengah dan tepian kubah gambut di sekitar `2,0°S–2,6°S` tempat gradien hujan dan batas tanah mineral paling tajam.
+**Evolusi Kemarau & Peta Ketidakpastian Puncak El Niño 2023 (`fig4`):** Evolusi spasial bulanan `h = 1` dari Juli hingga Oktober 2023 memperlihatkan perambatan defisit kelembapan dari kantong gambut pesisir selatan menuju seluruh kubah gambut provinsi (dari `154` hotspot di Juli menjadi `11.413` hotspot di Oktober 2023; `695` dari `704` grid masuk Ekstrem dengan konsentrasi tertinggi pada Kabupaten Pulang Pisau `4.220` hotspot, Seruyan `2.246`, Kotawaringin Timur `1.610`, dan Kapuas `1.124`). Peta lebar ketidakpastian `Q90 - Q10` (`0,60` s/d `0,95` z-score) berbatas 14 kabupaten menampakkan bahwa ketidakpastian tertinggi terkonsentrasi di zona transisi tepi utara kubah gambut Katingan–Palangka Raya–Kapuas–Barito Selatan tempat gradien hujan dan batas tanah mineral paling tajam.
 
 **Bedah 10 Kasus *False Negative* Terbesar (`h = 1`, `outputs/metrics/false_negatives.csv`):**
 Dari seluruh kejadian di mana model `h = 1` memprediksi kelas `Low` atau `Moderate` tetapi terjadi hotspot VIIRS tinggi, 10 kasus terbesar memperlihatkan **9 kasus Tipe A (Error Hidrologi/Transisi Cepat/Drainase Laten)** dan **1 kasus Tipe B (Batas Domain / Sulutan Manusia)**:
@@ -298,7 +300,7 @@ Sebagai uji ketangguhan prospektif, seluruh 11 bulan data tahun 2026 yang tersed
 - **Akurasi Puncak Kemarau & Kejujuran Kegagalan Cakupan Kuantil di Rezim Super El Niño:** Pada `h = 1`, `XGBoost_MSE` menangkap lonjakan ekstrem Agustus–Oktober 2026 secara akurat (`598` vs `608` grid Ekstrem di Agustus, `700` vs `704` di September, dan **`704/704` tepat 100%** di Oktober; catatan `Multiple_OLS`/`Ridge` sedikit unggul pada `PR-AUC 0,9431` dan `Brier 0,1098`). Namun cakupan interval kuantil mentah `Q10–Q90` anjlok drastis pada puncak pergeseran rezim (`63,0%`, `48,4%`, `36,2%`, `38,7%`; bahkan jatuh ke **`4,7%`** pada Agustus 2026 `h = 3`). Kalibrasi **CQR pra-2026** berhasil memulihkan cakupan `h = 1` hingga melampaui nominal 80% (**`81,7%`**), dan mengangkat `h = 2..4` secara signifikan ke `76,7%`, `73,9%`, dan `73,0%` (meski pada Agustus 2026 `h = 3` tetap hanya `30,0%` karena Super El Niño `ONI = +2,73` melampaui asumsi *exchangeability* Conformal Prediction standar).
 - **Prakiraan Prospektif Murni dari Origin November 2026 (`outputs/metrics/blind_test_2026_summary.json`, tanpa ground truth observasi):** Dengan imputasi DMI seragam (`uniform_train_median_dmi`) dan bobot pra-2026 murni, model memproyeksikan pemulihan kelembapan bertahap dari Desember 2026 (`-0,311`, `88` grid `<= P15`) menuju normal-basah pada Januari–Maret 2027 (`+0,077`, `+0,188`, `+0,219`; `0` grid `<= P15`).
 
-![Verifikasi Blind Hold-Out 2026](figures/fig6_blind_holdout_2026.png)
+![Uji Buta Penuh 2026: Evolusi Kerentanan Bulanan, Perambatan Spasial, Gradasi Anomali, dan Peta Galat](figures/fig6_blind_holdout_2026.png)
 
 ---
 

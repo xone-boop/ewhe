@@ -102,6 +102,7 @@ def test_phase5_figures_exist_and_are_high_resolution() -> None:
         "fig4_vulnerability_uncertainty_map.png",
         "fig5_shap_comparison_h1_h3.png",
         "fig6_blind_holdout_2026.png",
+        "fig7_monthly_district_vulnerability.png",
     ]
     for filename in expected_figs:
         path = FIGURES_DIR / filename
